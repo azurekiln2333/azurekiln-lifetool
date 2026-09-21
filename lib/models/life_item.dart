@@ -50,6 +50,8 @@ class LifeItem {
     this.notes = '',
     this.imageBase64 = '',
     this.imageMimeType = '',
+    this.imagePaths = const [],
+    this.detailImagePaths = const {},
     this.details = const {},
   });
 
@@ -64,26 +66,33 @@ class LifeItem {
   final String notes;
   final String imageBase64;
   final String imageMimeType;
+  final List<String> imagePaths;
+  final Map<String, List<String>> detailImagePaths;
   final Map<String, String> details;
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'name': name,
-    'category': category.key,
-    'quantity': quantity,
-    'unit': unit,
-    'brand': brand,
-    'purchasePlace': purchasePlace,
-    'purchaseDate': purchaseDate?.toIso8601String(),
-    'notes': notes,
-    'imageBase64': imageBase64,
-    'imageMimeType': imageMimeType,
-    'details': details,
-    'createdAt': createdAt.toIso8601String(),
-    'updatedAt': updatedAt.toIso8601String(),
-  };
+  Map<String, dynamic> toJson() {
+    final value = <String, dynamic>{
+      'id': id,
+      'name': name,
+      'category': category.key,
+      'quantity': quantity,
+      'unit': unit,
+      'brand': brand,
+      'purchasePlace': purchasePlace,
+      'purchaseDate': purchaseDate?.toIso8601String(),
+      'notes': notes,
+      'imageMimeType': imageMimeType,
+      'imagePaths': imagePaths,
+      'detailImagePaths': detailImagePaths,
+      'details': details,
+      'createdAt': createdAt.toIso8601String(),
+      'updatedAt': updatedAt.toIso8601String(),
+    };
+    if (imageBase64.isNotEmpty) value['imageBase64'] = imageBase64;
+    return value;
+  }
 
   factory LifeItem.fromJson(Map<String, dynamic> json) {
     String requiredString(String key) {
@@ -130,6 +139,23 @@ class LifeItem {
       }
     }
 
+    final rawImagePaths = json['imagePaths'];
+    final imagePaths = rawImagePaths is List
+        ? rawImagePaths.whereType<String>().where(_isRelativePath).toList()
+        : <String>[];
+    final rawDetailImagePaths = json['detailImagePaths'];
+    final detailImagePaths = <String, List<String>>{};
+    if (rawDetailImagePaths is Map) {
+      for (final entry in rawDetailImagePaths.entries) {
+        if (entry.key is! String || entry.value is! List) continue;
+        final paths = (entry.value as List)
+            .whereType<String>()
+            .where(_isRelativePath)
+            .toList();
+        if (paths.isNotEmpty) detailImagePaths[entry.key as String] = paths;
+      }
+    }
+
     return LifeItem(
       id: requiredString('id'),
       name: requiredString('name'),
@@ -142,9 +168,53 @@ class LifeItem {
       notes: optionalString('notes'),
       imageBase64: imageBase64,
       imageMimeType: optionalString('imageMimeType'),
+      imagePaths: imagePaths,
+      detailImagePaths: detailImagePaths,
       details: details,
       createdAt: optionalDate('createdAt') ?? DateTime.now(),
       updatedAt: optionalDate('updatedAt') ?? DateTime.now(),
     );
   }
+
+  LifeItem copyWith({
+    String? id,
+    String? name,
+    LifeCategory? category,
+    String? quantity,
+    String? unit,
+    String? brand,
+    String? purchasePlace,
+    DateTime? purchaseDate,
+    String? notes,
+    String? imageBase64,
+    String? imageMimeType,
+    List<String>? imagePaths,
+    Map<String, List<String>>? detailImagePaths,
+    Map<String, String>? details,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => LifeItem(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    category: category ?? this.category,
+    quantity: quantity ?? this.quantity,
+    unit: unit ?? this.unit,
+    brand: brand ?? this.brand,
+    purchasePlace: purchasePlace ?? this.purchasePlace,
+    purchaseDate: purchaseDate ?? this.purchaseDate,
+    notes: notes ?? this.notes,
+    imageBase64: imageBase64 ?? this.imageBase64,
+    imageMimeType: imageMimeType ?? this.imageMimeType,
+    imagePaths: imagePaths ?? this.imagePaths,
+    detailImagePaths: detailImagePaths ?? this.detailImagePaths,
+    details: details ?? this.details,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+
+  static bool _isRelativePath(String value) =>
+      value.isNotEmpty &&
+      !value.startsWith('/') &&
+      !value.contains('\\') &&
+      !value.split('/').contains('..');
 }

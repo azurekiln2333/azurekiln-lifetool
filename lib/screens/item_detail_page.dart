@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/life_item.dart';
+import '../services/image_asset_provider.dart';
+import '../services/image_asset_store.dart';
 import 'item_editor_page.dart';
 
 class ItemDetailResult {
@@ -98,7 +100,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           _buildInfoCard(context, [
             _InfoRow(text.category, text.categoryLabel(item.category)),
             if (item.quantity.isNotEmpty)
-              _InfoRow(text.quantity, '${item.quantity} ${item.unit}'),
+              _InfoRow(
+                text.quantity,
+                item.unit.isEmpty ? item.quantity : '${item.quantity} ${item.unit}',
+              ),
             if (item.brand.isNotEmpty) _InfoRow(text.brand, item.brand),
             if (item.purchasePlace.isNotEmpty)
               _InfoRow(text.purchasePlace, item.purchasePlace),
@@ -128,54 +133,141 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   .toList(),
             ),
           ],
+          if ((item.detailImagePaths['instructions'] ?? []).isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text(
+              text.instructions,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            _buildCarousel(
+              context,
+              item.detailImagePaths['instructions']!,
+              emptyLabel: text.noInstructionImage,
+            ),
+          ],
         ],
       ),
     );
   }
 
   Widget _buildImage(BuildContext context, LifeItem item) {
+    if (item.imagePaths.isNotEmpty) {
+      return _buildCarousel(context, item.imagePaths);
+    }
     final colorScheme = Theme.of(context).colorScheme;
     if (item.imageBase64.isEmpty) {
-      return Container(
-        height: 220,
-        decoration: BoxDecoration(
-          color: colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Center(
-          child: Icon(
-            Icons.inventory_2_outlined,
-            size: 64,
-            color: colorScheme.primary,
-          ),
-        ),
-      );
+      return _emptyImage(context, colorScheme.primaryContainer, Icons.inventory_2_outlined);
     }
-    try {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 360),
-          child: Image.memory(
-            base64Decode(item.imageBase64),
-            fit: BoxFit.cover,
-          ),
-        ),
-      );
-    } on Object {
-      return Container(
-        height: 220,
-        decoration: BoxDecoration(
-          color: colorScheme.errorContainer,
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Icon(
-          Icons.broken_image_outlined,
-          size: 64,
-          color: colorScheme.error,
-        ),
-      );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Image.memory(
+        base64Decode(item.imageBase64),
+        fit: BoxFit.cover,
+        height: 300,
+        width: double.infinity,
+      ),
+    );
+  }
+
+  Widget _emptyImage(BuildContext context, Color color, IconData icon) => Container(
+    height: 220,
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(24)),
+    child: Center(child: Icon(icon, size: 64, color: Theme.of(context).colorScheme.primary)),
+  );
+
+  Widget _buildCarousel(
+    BuildContext context,
+    List<String> paths, {
+    String? emptyLabel,
+  }) {
+    final text = AppLocalizations.of(context);
+    if (paths.isEmpty) {
+      return _emptyImage(context, Theme.of(context).colorScheme.primaryContainer, Icons.image_outlined);
     }
+    return SizedBox(
+      height: 360,
+      child: PageView.builder(
+        itemCount: paths.length,
+        itemBuilder: (context, index) {
+          final path = paths[index];
+          return GestureDetector(
+            onTap: () => _openPreview(context, paths, index),
+            child: Column(
+              children: [
+                Expanded(
+                  child: FutureBuilder<String?>(
+                    future: imageAssetStore.absolutePath(path),
+                    builder: (context, snapshot) {
+                      final absolutePath = snapshot.data;
+                      final provider = absolutePath == null
+                          ? null
+                          : imageProviderForPath(absolutePath);
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: provider == null
+                            ? _emptyImage(context, Theme.of(context).colorScheme.errorContainer, Icons.broken_image_outlined)
+                            : Image(image: provider, fit: BoxFit.contain, width: double.infinity),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FutureBuilder<int?>(
+                  future: imageAssetStore.sizeOf(path),
+                  builder: (context, snapshot) => Text(
+                    '${index + 1}/${paths.length}  ${text.fileSize}: ${snapshot.data == null ? '-' : text.formatFileSize(snapshot.data!)}',
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openPreview(BuildContext context, List<String> paths, int initialPage) async {
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (context) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            PageView.builder(
+              controller: PageController(initialPage: initialPage),
+              itemCount: paths.length,
+              itemBuilder: (context, index) => FutureBuilder<String?>(
+                future: imageAssetStore.absolutePath(paths[index]),
+                builder: (context, snapshot) {
+                  final absolutePath = snapshot.data;
+                  final provider = absolutePath == null
+                      ? null
+                      : imageProviderForPath(absolutePath);
+                  return Center(
+                    child: provider == null
+                        ? const Icon(Icons.broken_image_outlined, color: Colors.white, size: 64)
+                        : InteractiveViewer(child: Image(image: provider, fit: BoxFit.contain)),
+                  );
+                },
+              ),
+            ),
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topRight,
+                child: IconButton(
+                  tooltip: AppLocalizations.of(context).cancel,
+                  color: Colors.white,
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildInfoCard(BuildContext context, List<_InfoRow> rows) => Card(

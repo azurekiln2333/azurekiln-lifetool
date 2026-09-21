@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/item_repository.dart';
 import 'l10n/app_localizations.dart';
@@ -9,10 +10,48 @@ void main() {
   runApp(const LifeToolApp());
 }
 
-class LifeToolApp extends StatelessWidget {
+class LifeToolApp extends StatefulWidget {
   const LifeToolApp({super.key, this.repository});
 
   final ItemRepository? repository;
+
+  @override
+  State<LifeToolApp> createState() => _LifeToolAppState();
+}
+
+class _LifeToolAppState extends State<LifeToolApp> {
+  Locale _locale = const Locale('zh', 'CN');
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLocale();
+  }
+
+  Future<void> _loadLocale() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final languageCode = preferences.getString('lifetool.locale');
+      if (!mounted || languageCode == null) return;
+      setState(() {
+        _locale = languageCode == 'en'
+            ? const Locale('en', 'US')
+            : const Locale('zh', 'CN');
+      });
+    } on Object {
+      // Chinese is the safe default when preferences are unavailable.
+    }
+  }
+
+  Future<void> _changeLocale(Locale locale) async {
+    setState(() => _locale = locale);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString('lifetool.locale', locale.languageCode);
+    } on Object {
+      // The current session still uses the selected locale.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,9 +60,9 @@ class LifeToolApp extends StatelessWidget {
       brightness: Brightness.light,
     );
     return MaterialApp(
-      title: '生活工具',
+      title: AppLocalizations(_locale).appTitle,
       debugShowCheckedModeBanner: false,
-      locale: const Locale('zh', 'CN'),
+      locale: _locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
         AppLocalizations.delegate,
@@ -67,7 +106,8 @@ class LifeToolApp extends StatelessWidget {
         ),
       ),
       home: HomePage(
-        repository: repository ?? SharedPreferencesItemRepository(),
+        repository: widget.repository ?? SharedPreferencesItemRepository(),
+        onLocaleChanged: _changeLocale,
       ),
     );
   }

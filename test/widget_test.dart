@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifetool/data/item_repository.dart';
@@ -82,6 +84,45 @@ void main() {
     expect(merged.map((item) => item.name), ['新名称', '新增物品']);
   });
 
+  test('full backup decodes item and instruction resources', () {
+    final item = LifeItem(
+      id: 'medicine-archive',
+      name: '备份药品',
+      category: LifeCategory.food,
+      imagePaths: ['images/medicine.png'],
+      detailImagePaths: {
+        'instructions': ['images/instructions.png'],
+      },
+      details: {'kind': 'medicine'},
+      createdAt: DateTime.utc(2026),
+      updatedAt: DateTime.utc(2026),
+    );
+    final backupBytes = Uint8List.fromList(
+      utf8.encode(
+        jsonEncode({
+          'format': 'lifetool-item-backup',
+          'version': 2,
+          'items': [item.toJson()],
+        }),
+      ),
+    );
+    final archive = Archive()
+      ..addFile(ArchiveFile('backup.json', backupBytes.length, backupBytes))
+      ..addFile(ArchiveFile('images/medicine.png', 3, [1, 2, 3]))
+      ..addFile(ArchiveFile('images/instructions.png', 2, [4, 5]));
+
+    final decoded = ItemTransferService.decodeArchive(
+      Uint8List.fromList(ZipEncoder().encode(archive)),
+    );
+
+    expect(decoded.items.single.imagePaths, ['images/medicine.png']);
+    expect(decoded.items.single.detailImagePaths['instructions'], [
+      'images/instructions.png',
+    ]);
+    expect(decoded.resources['images/medicine.png'], [1, 2, 3]);
+    expect(decoded.resources['images/instructions.png'], [4, 5]);
+  });
+
   test('backup rejects invalid image data before import', () {
     expect(
       () => ItemTransferService.decode(
@@ -128,7 +169,10 @@ void main() {
 
       await tester.tap(find.text('设置'));
       await tester.pumpAndSettle();
-      expect(find.text('本地存储'), findsOneWidget);
+      expect(find.text('数据与备份'), findsOneWidget);
+      await tester.tap(find.text('媒体与存储'));
+      await tester.pumpAndSettle();
+      expect(find.text('应用数据目录'), findsOneWidget);
     },
   );
 }

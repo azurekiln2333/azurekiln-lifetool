@@ -1,10 +1,12 @@
 import 'dart:convert';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/life_item.dart';
+import '../services/image_asset_provider.dart';
+import '../services/image_asset_store.dart';
+import '../services/image_picker_service.dart';
 
 class ItemEditorPage extends StatefulWidget {
   const ItemEditorPage({this.item, super.key});
@@ -30,6 +32,9 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
   DateTime? _purchaseDate;
   String _imageBase64 = '';
   String _imageMimeType = '';
+  late final String _draftId;
+  late List<String> _imagePaths;
+  late Map<String, List<String>> _detailImagePaths;
 
   static const _dateDetailKeys = {
     'productionDate',
@@ -42,6 +47,7 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
   void initState() {
     super.initState();
     final item = widget.item;
+    _draftId = item?.id ?? DateTime.now().microsecondsSinceEpoch.toString();
     _category = item?.category ?? LifeCategory.clothing;
     _nameController = TextEditingController(text: item?.name ?? '');
     _quantityController = TextEditingController(text: item?.quantity ?? '');
@@ -57,6 +63,11 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
     _purchaseDate = item?.purchaseDate;
     _imageBase64 = item?.imageBase64 ?? '';
     _imageMimeType = item?.imageMimeType ?? '';
+    _imagePaths = [...?item?.imagePaths];
+    _detailImagePaths = {
+      for (final entry in item?.detailImagePaths.entries ?? <MapEntry<String, List<String>>>{})
+        entry.key: [...entry.value],
+    };
     _detailControllers = {
       for (final key
           in categoryDetailKeys.values.expand((keys) => keys).toSet())
@@ -91,26 +102,74 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
     super.dispose();
   }
 
-  Future<void> _pickImage() async {
+  Future<void> _pickImages({String? role}) async {
     final text = AppLocalizations.of(context);
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.image,
-        withData: true,
-      );
-      if (result == null) return;
-      final file = result.files.single;
-      if (file.bytes == null) {
-        _showMessage(text.imageFailed);
-        return;
+      final files = await ImagePickerService.pickImages();
+      if (files.isEmpty) return;
+      final paths = <String>[];
+      for (final file in files) {
+        paths.add(
+          await imageAssetStore.saveBytes(
+            itemId: _draftId,
+            bytes: file.bytes,
+            originalName: file.name,
+            role: role ?? 'image',
+          ),
+        );
       }
       setState(() {
-        _imageBase64 = base64Encode(file.bytes!);
-        _imageMimeType = _mimeType(file.extension);
+        if (role == null) {
+          _imagePaths = [..._imagePaths, ...paths];
+          _imageBase64 = '';
+          _imageMimeType = _mimeType(files.first.extension);
+        } else {
+          _detailImagePaths[role] = [
+            ...(_detailImagePaths[role] ?? <String>[]),
+            ...paths,
+          ];
+        }
       });
     } on Object {
       if (mounted) _showMessage(text.imageFailed);
     }
+  }
+
+  Future<void> _removeImage(String path, {String? role}) async {
+    setState(() {
+      if (role == null) {
+        _imagePaths = _imagePaths.where((entry) => entry != path).toList();
+        if (_imagePaths.isEmpty) _imageBase64 = '';
+      } else {
+        final paths = (_detailImagePaths[role] ?? [])
+            .where((entry) => entry != path)
+            .toList();
+        if (paths.isEmpty) {
+          _detailImagePaths.remove(role);
+        } else {
+          _detailImagePaths[role] = paths;
+        }
+      }
+    });
+    await imageAssetStore.deletePaths([path]);
+  }
+
+  void _moveImage(int index, int delta, {String? role}) {
+    final paths = role == null
+        ? _imagePaths
+        : (_detailImagePaths[role] ?? []);
+    final target = index + delta;
+    if (target < 0 || target >= paths.length) return;
+    setState(() {
+      final next = [...paths];
+      final value = next.removeAt(index);
+      next.insert(target, value);
+      if (role == null) {
+        _imagePaths = next;
+      } else {
+        _detailImagePaths[role] = next;
+      }
+    });
   }
 
   String _mimeType(String? extension) => switch (extension?.toLowerCase()) {
@@ -176,6 +235,8 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
       notes: _notesController.text.trim(),
       imageBase64: _imageBase64,
       imageMimeType: _imageMimeType,
+      imagePaths: _imagePaths,
+      detailImagePaths: _detailImagePaths,
       details: details,
       createdAt: widget.item?.createdAt ?? now,
       updatedAt: now,
@@ -277,72 +338,127 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
 
   Widget _buildImagePicker(BuildContext context) {
     final text = AppLocalizations.of(context);
-    final hasImage = _imageBase64.isNotEmpty;
+    final hasImage = _imageBase64.isNotEmpty || _imagePaths.isNotEmpty;
     return Card(
       color: Theme.of(
         context,
       ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 92,
-              height: 92,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: hasImage
-                  ? Image.memory(base64Decode(_imageBase64), fit: BoxFit.cover)
-                  : Icon(
-                      Icons.image_outlined,
-                      size: 36,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+            Text(
+              hasImage ? text.replaceImage : text.addImage,
+              style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    hasImage ? text.replaceImage : text.addImage,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(hasImage ? text.noImage : '支持 JPG、PNG 等常用图片格式。'),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: _pickImage,
-                        icon: const Icon(Icons.upload_outlined),
-                        label: Text(
-                          hasImage ? text.replaceImage : text.addImage,
-                        ),
-                      ),
-                      if (hasImage)
-                        IconButton(
-                          tooltip: text.removeImage,
-                          onPressed: () => setState(() {
-                            _imageBase64 = '';
-                            _imageMimeType = '';
-                          }),
-                          icon: const Icon(Icons.delete_outline),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
+            const SizedBox(height: 12),
+            _buildMediaStrip(context, _imagePaths, role: null),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => _pickImages(),
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              label: Text(text.addImage),
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildMediaStrip(
+    BuildContext context,
+    List<String> paths, {
+    required String? role,
+  }) {
+    final text = AppLocalizations.of(context);
+    if (paths.isEmpty && role == null && _imageBase64.isNotEmpty) {
+      return SizedBox(
+        height: 92,
+        width: 92,
+        child: Image.memory(base64Decode(_imageBase64), fit: BoxFit.cover),
+      );
+    }
+    if (paths.isEmpty) {
+      return Text(text.noImage, style: Theme.of(context).textTheme.bodyMedium);
+    }
+    return SizedBox(
+      height: 116,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: paths.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final path = paths[index];
+          return SizedBox(
+            width: 116,
+            child: Column(
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Positioned.fill(child: _storedImage(path)),
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: IconButton(
+                          tooltip: text.removeImage,
+                          onPressed: () => _removeImage(path, role: role),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: text.moveImageLeft,
+                      onPressed: index == 0
+                          ? null
+                          : () => _moveImage(index, -1, role: role),
+                      icon: const Icon(Icons.chevron_left, size: 18),
+                    ),
+                    Text('${index + 1}'),
+                    IconButton(
+                      tooltip: text.moveImageRight,
+                      onPressed: index == paths.length - 1
+                          ? null
+                          : () => _moveImage(index, 1, role: role),
+                      icon: const Icon(Icons.chevron_right, size: 18),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _storedImage(String path) => FutureBuilder<String?>(
+    future: imageAssetStore.absolutePath(path),
+    builder: (context, snapshot) {
+      final absolutePath = snapshot.data;
+      final provider = absolutePath == null
+          ? null
+          : imageProviderForPath(absolutePath);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: provider == null
+              ? const Center(child: Icon(Icons.broken_image_outlined))
+              : Image(image: provider, fit: BoxFit.cover),
+        ),
+      );
+    },
+  );
 
   List<Widget> _buildCategoryFields(BuildContext context) {
     final text = AppLocalizations.of(context);
@@ -394,6 +510,26 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
                 ),
         );
       }),
+      if (_category == LifeCategory.food &&
+          _detailControllers['kind']?.text == 'medicine') ...[
+        const SizedBox(height: 4),
+        Text(
+          text.addInstructionImage,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        _buildMediaStrip(
+          context,
+          _detailImagePaths['instructions'] ?? const [],
+          role: 'instructions',
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => _pickImages(role: 'instructions'),
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          label: Text(text.addInstructionImage),
+        ),
+      ],
     ];
   }
 

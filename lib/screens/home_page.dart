@@ -5,14 +5,18 @@ import 'package:flutter/material.dart';
 import '../data/item_repository.dart';
 import '../l10n/app_localizations.dart';
 import '../models/life_item.dart';
+import '../services/image_asset_provider.dart';
+import '../services/image_asset_store.dart';
 import '../services/item_transfer_service.dart';
 import 'item_detail_page.dart';
 import 'item_editor_page.dart';
+import 'settings_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({required this.repository, super.key});
+  const HomePage({required this.repository, this.onLocaleChanged, super.key});
 
   final ItemRepository repository;
+  final ValueChanged<Locale>? onLocaleChanged;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -37,13 +41,34 @@ class _HomePageState extends State<HomePage> {
       final items = await widget.repository.loadItems().timeout(
         const Duration(seconds: 5),
       );
+      final migrated = <LifeItem>[];
+      var didMigrate = false;
+      for (final item in items) {
+        if (item.imageBase64.isEmpty || item.imagePaths.isNotEmpty) {
+          migrated.add(item);
+          continue;
+        }
+        try {
+          final path = await imageAssetStore.saveBytes(
+            itemId: item.id,
+            bytes: base64Decode(item.imageBase64),
+            originalName: 'legacy.${item.imageMimeType.split('/').last}',
+            role: 'image',
+          );
+          migrated.add(item.copyWith(imageBase64: '', imagePaths: [path]));
+          didMigrate = true;
+        } on Object {
+          migrated.add(item);
+        }
+      }
+      if (didMigrate) await widget.repository.saveItems(migrated);
       if (!mounted) return;
       final usingFallback =
           widget.repository is SharedPreferencesItemRepository &&
           (widget.repository as SharedPreferencesItemRepository)
               .usingMemoryFallback;
       setState(() {
-        _items = items;
+        _items = migrated;
         _loading = false;
         _loadError = usingFallback
             ? AppLocalizations.of(context).storageUnavailable
@@ -120,10 +145,8 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     try {
-      final path = await ItemTransferService.saveBackup(
-        ItemTransferService.encode(_items),
-      );
-      if (path != null && mounted) _showMessage(text.exported);
+      final saved = await ItemTransferService.saveBackup(_items);
+      if (saved && mounted) _showMessage(text.exported);
     } on Object {
       if (mounted) _showMessage(text.operationFailed);
     }
@@ -133,20 +156,23 @@ class _HomePageState extends State<HomePage> {
     final text = AppLocalizations.of(context);
     try {
       final file = await ItemTransferService.pickBackup();
-      final bytes = file?.bytes;
-      if (bytes == null) return;
-      final imported = ItemTransferService.decode(bytes);
+      if (file == null) return;
+      List<LifeItem> imported;
+      if (file.name.toLowerCase().endsWith('.json')) {
+        final legacyItems = ItemTransferService.decode(file.bytes);
+        imported = await ItemTransferService.restoreResources(
+          ImportedBackup(legacyItems, const {}),
+        );
+      } else {
+        final backup = ItemTransferService.decodeArchive(file.bytes);
+        imported = await ItemTransferService.restoreResources(backup);
+      }
       if (!mounted) return;
       final shouldImport = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(text.importPreviewTitle),
-          content: Text(
-            text.importPreviewBody.replaceFirst(
-              '{count}',
-              '${imported.length}',
-            ),
-          ),
+          content: Text(text.importPreviewBody(imported.length)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
@@ -189,24 +215,6 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
-        actions: [
-          PopupMenuButton<_HomeAction>(
-            tooltip: '数据操作',
-            onSelected: (action) =>
-                action == _HomeAction.import ? _importItems() : _exportItems(),
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: _HomeAction.import,
-                child: Text(text.importAction),
-              ),
-              PopupMenuItem(
-                value: _HomeAction.export,
-                child: Text(text.exportAction),
-              ),
-            ],
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
       floatingActionButton: _currentIndex == 2
           ? null
@@ -308,7 +316,7 @@ class _HomePageState extends State<HomePage> {
               suffixIcon: _query.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: '清除搜索',
+                       tooltip: text.clearSearch,
                       onPressed: () => setState(() => _query = ''),
                       icon: const Icon(Icons.clear),
                     ),
@@ -332,37 +340,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildSettingsTab(BuildContext context) {
-    final text = AppLocalizations.of(context);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      children: [
-        if (_loadError != null) _buildStorageBanner(context),
-        Card(
-          color: Theme.of(
-            context,
-          ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.storage_outlined),
-                title: Text(text.localStorage),
-                subtitle: Text(text.localStorageDescription),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.file_upload_outlined),
-                title: Text(text.importAction),
-                onTap: _importItems,
-              ),
-              ListTile(
-                leading: const Icon(Icons.file_download_outlined),
-                title: Text(text.exportAction),
-                onTap: _exportItems,
-              ),
-            ],
-          ),
-        ),
-      ],
+    return SettingsPage(
+      items: _items,
+      loadError: _loadError,
+      onImport: _importItems,
+      onExport: _exportItems,
+      onLocaleChanged: widget.onLocaleChanged,
     );
   }
 
@@ -436,7 +419,7 @@ class _HomePageState extends State<HomePage> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       Text(
-                        '$count 件',
+                        text.categoryCount(count),
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],
@@ -559,29 +542,26 @@ class _HomePageState extends State<HomePage> {
     required double size,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    Widget content;
-    if (item.imageBase64.isEmpty) {
-      content = Icon(
-        Icons.inventory_2_outlined,
-        color: colorScheme.primary,
-        size: size * 0.45,
-      );
-    } else {
-      try {
-        content = Image.memory(
-          base64Decode(item.imageBase64),
-          fit: BoxFit.cover,
-          width: size,
-          height: size,
-        );
-      } on Object {
-        content = Icon(
-          Icons.broken_image_outlined,
-          color: colorScheme.error,
-          size: size * 0.45,
-        );
-      }
-    }
+    Widget placeholder() => Icon(
+      Icons.inventory_2_outlined,
+      color: colorScheme.primary,
+      size: size * 0.45,
+    );
+    final legacy = item.imageBase64;
+    final content = item.imagePaths.isNotEmpty
+        ? FutureBuilder<String?>(
+            future: imageAssetStore.absolutePath(item.imagePaths.first),
+            builder: (context, snapshot) {
+              final path = snapshot.data;
+              final provider = path == null ? null : imageProviderForPath(path);
+              return provider == null
+                  ? placeholder()
+                  : Image(image: provider, fit: BoxFit.cover);
+            },
+          )
+        : legacy.isEmpty
+        ? placeholder()
+        : Image.memory(base64Decode(legacy), fit: BoxFit.cover);
     return Container(
       width: size,
       height: size,
@@ -601,5 +581,3 @@ class _HomePageState extends State<HomePage> {
     LifeCategory.travel => Icons.directions_car_outlined,
   };
 }
-
-enum _HomeAction { import, export }
