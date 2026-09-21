@@ -19,6 +19,15 @@ class _MemoryItemRepository implements ItemRepository {
   Future<void> saveItems(List<LifeItem> next) async => items = [...next];
 }
 
+class _FailingItemRepository implements ItemRepository {
+  @override
+  Future<List<LifeItem>> loadItems() async =>
+      throw StateError('storage unavailable');
+
+  @override
+  Future<void> saveItems(List<LifeItem> items) async {}
+}
+
 void main() {
   test('item backup round-trips fields and images', () {
     final item = LifeItem(
@@ -96,6 +105,7 @@ void main() {
     expect(find.text('食品/药品'), findsWidgets);
     expect(find.text('住'), findsWidgets);
     expect(find.text('行'), findsWidgets);
+    expect(find.byType(NavigationBar), findsOneWidget);
 
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
@@ -104,4 +114,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('分类信息'), findsOneWidget);
   });
+
+  testWidgets(
+    'storage errors leave the app usable instead of loading forever',
+    (tester) async {
+      await tester.pumpWidget(
+        LifeToolApp(repository: _FailingItemRepository()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('当前设备暂不支持持久化，数据仅在本次运行期间保留。'), findsOneWidget);
+
+      await tester.tap(find.text('设置'));
+      await tester.pumpAndSettle();
+      expect(find.text('本地存储'), findsOneWidget);
+    },
+  );
 }

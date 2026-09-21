@@ -23,6 +23,8 @@ class _HomePageState extends State<HomePage> {
   LifeCategory? _selectedCategory;
   String _query = '';
   bool _loading = true;
+  int _currentIndex = 0;
+  String? _loadError;
 
   @override
   void initState() {
@@ -31,12 +33,30 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadItems() async {
-    final items = await widget.repository.loadItems();
-    if (!mounted) return;
-    setState(() {
-      _items = items;
-      _loading = false;
-    });
+    try {
+      final items = await widget.repository.loadItems().timeout(
+        const Duration(seconds: 5),
+      );
+      if (!mounted) return;
+      final usingFallback =
+          widget.repository is SharedPreferencesItemRepository &&
+          (widget.repository as SharedPreferencesItemRepository)
+              .usingMemoryFallback;
+      setState(() {
+        _items = items;
+        _loading = false;
+        _loadError = usingFallback
+            ? AppLocalizations.of(context).storageUnavailable
+            : null;
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _items = [];
+        _loading = false;
+        _loadError = AppLocalizations.of(context).storageUnavailable;
+      });
+    }
   }
 
   List<LifeItem> get _filteredItems {
@@ -161,9 +181,14 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context);
+    final title = switch (_currentIndex) {
+      0 => text.homeTitle,
+      1 => text.itemsTitle,
+      _ => text.settingsTitle,
+    };
     return Scaffold(
       appBar: AppBar(
-        title: Text(text.homeTitle),
+        title: Text(title),
         actions: [
           PopupMenuButton<_HomeAction>(
             tooltip: '数据操作',
@@ -183,54 +208,189 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(width: 8),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openEditor,
-        icon: const Icon(Icons.add),
-        label: Text(text.addItem),
-      ),
+      floatingActionButton: _currentIndex == 2
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _openEditor,
+              icon: const Icon(Icons.add),
+              label: Text(text.addItem),
+            ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadItems,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 112),
-                children: [
-                  Text(
-                    text.overviewSubtitle,
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                  const SizedBox(height: 20),
-                  _buildCategoryGrid(context),
-                  const SizedBox(height: 28),
-                  TextField(
-                    onChanged: (value) => setState(() => _query = value),
-                    decoration: InputDecoration(
-                      hintText: text.searchHint,
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: _query.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: '清除搜索',
-                              onPressed: () => setState(() => _query = ''),
-                              icon: const Icon(Icons.clear),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildFilters(context),
-                  const SizedBox(height: 16),
-                  if (_filteredItems.isEmpty)
-                    _buildEmptyState(context)
-                  else
-                    ..._filteredItems.map(
-                      (item) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _buildItemCard(context, item),
-                      ),
-                    ),
-                ],
+          : _buildCurrentTab(context),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (index) => setState(() => _currentIndex = index),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.dashboard_outlined),
+            selectedIcon: const Icon(Icons.dashboard),
+            label: text.overviewNavigation,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.inventory_2_outlined),
+            selectedIcon: const Icon(Icons.inventory_2),
+            label: text.itemsTitle,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.settings_outlined),
+            selectedIcon: const Icon(Icons.settings),
+            label: text.settingsTitle,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCurrentTab(BuildContext context) => switch (_currentIndex) {
+    0 => _buildOverviewTab(context),
+    1 => _buildItemsTab(context),
+    _ => _buildSettingsTab(context),
+  };
+
+  Widget _buildOverviewTab(BuildContext context) {
+    final text = AppLocalizations.of(context);
+    final recentItems = _items.take(3).toList();
+    return RefreshIndicator(
+      onRefresh: _loadItems,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 112),
+        children: [
+          if (_loadError != null) _buildStorageBanner(context),
+          Text(
+            text.overviewSubtitle,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+          const SizedBox(height: 20),
+          _buildCategoryGrid(context),
+          const SizedBox(height: 28),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                text.recentItems,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              TextButton(
+                onPressed: () => setState(() => _currentIndex = 1),
+                child: Text(text.itemsTitle),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (recentItems.isEmpty)
+            _buildEmptyState(context)
+          else
+            ...recentItems.map(
+              (item) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _buildItemCard(context, item),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildItemsTab(BuildContext context) {
+    final text = AppLocalizations.of(context);
+    return RefreshIndicator(
+      onRefresh: _loadItems,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 112),
+        children: [
+          if (_loadError != null) _buildStorageBanner(context),
+          TextField(
+            onChanged: (value) => setState(() => _query = value),
+            decoration: InputDecoration(
+              hintText: text.searchHint,
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: '清除搜索',
+                      onPressed: () => setState(() => _query = ''),
+                      icon: const Icon(Icons.clear),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildFilters(context),
+          const SizedBox(height: 16),
+          if (_filteredItems.isEmpty)
+            _buildEmptyState(context)
+          else
+            ..._filteredItems.map(
+              (item) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _buildItemCard(context, item),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSettingsTab(BuildContext context) {
+    final text = AppLocalizations.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      children: [
+        if (_loadError != null) _buildStorageBanner(context),
+        Card(
+          color: Theme.of(
+            context,
+          ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.storage_outlined),
+                title: Text(text.localStorage),
+                subtitle: Text(text.localStorageDescription),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.file_upload_outlined),
+                title: Text(text.importAction),
+                onTap: _importItems,
+              ),
+              ListTile(
+                leading: const Icon(Icons.file_download_outlined),
+                title: Text(text.exportAction),
+                onTap: _exportItems,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStorageBanner(BuildContext context) {
+    return Card(
+      color: Theme.of(context).colorScheme.errorContainer,
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.info_outline,
+              color: Theme.of(context).colorScheme.onErrorContainer,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                _loadError!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onErrorContainer,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

@@ -16,6 +16,14 @@ class AppLocalizations {
 
   String get appTitle => '生活工具';
   String get homeTitle => '生活总览';
+  String get itemsTitle => '物品';
+  String get settingsTitle => '设置';
+  String get recentItems => '最近添加';
+  String get dataManagement => '数据管理';
+  String get localStorage => '本地存储';
+  String get localStorageDescription => '数据保存在当前设备，支持 JSON 备份导入导出。';
+  String get storageUnavailable => '当前设备暂不支持持久化，数据仅在本次运行期间保留。';
+  String get overviewNavigation => '总览';
   String get overviewSubtitle => '把重要物品收在一个地方';
   String get allItems => '全部物品';
   String get addItem => '添加物品';
