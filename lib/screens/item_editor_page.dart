@@ -110,7 +110,11 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
     };
     _detailDates = {
       for (final key in _dateDetailKeys)
-        key: DateTime.tryParse(item?.details[key] ?? ''),
+        key: key == 'expiryDate'
+            ? _expiryDate
+            : key == 'warrantyDate'
+            ? _warrantyDate
+            : DateTime.tryParse(item?.details[key] ?? ''),
     };
   }
 
@@ -319,8 +323,8 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
           : _currencyController.text.trim().toUpperCase(),
       serialNumber: _serialNumberController.text.trim(),
       barcode: _barcodeController.text.trim(),
-      expiryDate: _expiryDate,
-      warrantyDate: _warrantyDate,
+      expiryDate: _detailDates['expiryDate'] ?? _expiryDate,
+      warrantyDate: _detailDates['warrantyDate'] ?? _warrantyDate,
       reminderDays: _reminderDays,
       details: details,
       createdAt: widget.item?.createdAt ?? now,
