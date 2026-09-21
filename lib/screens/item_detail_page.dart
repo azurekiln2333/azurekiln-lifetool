@@ -105,6 +105,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           const SizedBox(height: 12),
           _buildInfoCard(context, [
             _InfoRow(text.category, text.categoryLabel(item.category)),
+            if (item.location.isNotEmpty) _InfoRow(text.location, item.location),
             if (item.quantity.isNotEmpty)
               _InfoRow(
                 text.quantity,
@@ -118,6 +119,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                 text.purchaseDate,
                 _date(item.purchaseDate!.toIso8601String()),
               ),
+            if (item.purchasePrice != null)
+              _InfoRow(
+                text.purchasePrice,
+                '${item.currency} ${item.purchasePrice!.toStringAsFixed(2)}',
+              ),
+            if (item.serialNumber.isNotEmpty)
+              _InfoRow(text.serialNumber, item.serialNumber),
+            if (item.barcode.isNotEmpty) _InfoRow(text.barcode, item.barcode),
             if (item.notes.isNotEmpty) _InfoRow(text.notes, item.notes),
           ]),
           if (detailEntries.isNotEmpty) ...[

@@ -10,6 +10,7 @@ import '../services/image_asset_store.dart';
 import '../services/item_transfer_service.dart';
 import 'item_detail_page.dart';
 import 'item_editor_page.dart';
+import 'reminder_page.dart';
 import 'settings_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -210,13 +211,14 @@ class _HomePageState extends State<HomePage> {
     final title = switch (_currentIndex) {
       0 => text.homeTitle,
       1 => text.itemsTitle,
+      2 => text.remindersTitle,
       _ => text.settingsTitle,
     };
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
       ),
-      floatingActionButton: _currentIndex == 2
+      floatingActionButton: _currentIndex >= 2
           ? null
           : FloatingActionButton.extended(
               onPressed: _openEditor,
@@ -241,6 +243,11 @@ class _HomePageState extends State<HomePage> {
             label: text.itemsTitle,
           ),
           NavigationDestination(
+            icon: const Icon(Icons.notifications_none_outlined),
+            selectedIcon: const Icon(Icons.notifications),
+            label: text.remindersTitle,
+          ),
+          NavigationDestination(
             icon: const Icon(Icons.settings_outlined),
             selectedIcon: const Icon(Icons.settings),
             label: text.settingsTitle,
@@ -253,6 +260,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildCurrentTab(BuildContext context) => switch (_currentIndex) {
     0 => _buildOverviewTab(context),
     1 => _buildItemsTab(context),
+    2 => ReminderPage(items: _items, onOpenItem: _openDetail),
     _ => _buildSettingsTab(context),
   };
 

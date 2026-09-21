@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../models/life_item.dart';
 import '../services/image_asset_store.dart';
+import 'statistics_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -69,6 +70,13 @@ class SettingsPage extends StatelessWidget {
                   context,
                   LanguageSettingsPage(onLocaleChanged: onLocaleChanged),
                 ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.query_stats_outlined),
+                title: Text(text.statisticsTitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _open(context, StatisticsPage(items: items)),
               ),
               const Divider(height: 1),
               ListTile(

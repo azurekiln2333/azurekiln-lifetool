@@ -127,6 +127,19 @@ class AppLocalizations {
   String get imageDirectoryValue => 'images/';
   String get directoryUnavailable => _text('当前平台不可用', 'Unavailable on this platform');
   String get storedImageCount => _text('已保存图片', 'Stored images');
+  String get remindersTitle => _text('提醒', 'Reminders');
+  String get reminderSubtitle =>
+      _text('集中查看即将到期和保修到期的物品', 'Track upcoming expiry and warranty dates');
+  String get noReminders => _text('当前没有需要提醒的物品', 'No reminders right now');
+  String get expiryReminder => _text('有效期到期', 'Expiry');
+  String get warrantyReminder => _text('保修到期', 'Warranty');
+  String get overdue => _text('已逾期', 'Overdue');
+  String get statisticsTitle => _text('数据统计', 'Statistics');
+  String get attachmentCount => _text('附件数量', 'Attachments');
+  String get totalValue => _text('记录的购买总价', 'Recorded purchase value');
+  String get currencySymbol => _english ? 'CNY' : '￥';
+  String get locationStatistics => _text('位置分布', 'Locations');
+  String get noLocationData => _text('还没有填写位置', 'No location data');
   String get backupFormatDescription => _text('ZIP 包含物品数据、图片资源和清单文件。', 'The ZIP contains item data, image resources and a manifest.');
   String get helpBody => _text(
     '添加物品时可以选择多张图片。图片会保存到应用数据目录的 images 文件夹。导出备份会把数据和图片一起打包，导入后会自动恢复。',

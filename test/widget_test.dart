@@ -8,6 +8,7 @@ import 'package:lifetool/data/item_repository.dart';
 import 'package:lifetool/main.dart';
 import 'package:lifetool/models/life_item.dart';
 import 'package:lifetool/services/item_transfer_service.dart';
+import 'package:lifetool/services/item_insights.dart';
 
 class _MemoryItemRepository implements ItemRepository {
   _MemoryItemRepository([List<LifeItem>? initial]) : items = [...?initial];
@@ -121,6 +122,30 @@ void main() {
     ]);
     expect(decoded.resources['images/medicine.png'], [1, 2, 3]);
     expect(decoded.resources['images/instructions.png'], [4, 5]);
+  });
+
+  test('item insights derive reminders and value from local records', () {
+    final item = LifeItem(
+      id: 'expiring',
+      name: '保修中的设备',
+      category: LifeCategory.housing,
+      location: '客厅',
+      purchasePrice: 1200,
+      favorite: true,
+      warrantyDate: DateTime.utc(2026, 9, 25),
+      createdAt: DateTime.utc(2026),
+      updatedAt: DateTime.utc(2026),
+    );
+
+    final reminders = ItemInsights.reminders(
+      [item],
+      now: DateTime.utc(2026, 9, 22),
+    );
+
+    expect(reminders.single.kind, ReminderKind.warranty);
+    expect(reminders.single.item.id, 'expiring');
+    expect(ItemInsights.totalValue([item]), 1200);
+    expect(ItemInsights.locationCounts([item]), {'客厅': 1});
   });
 
   test('backup rejects invalid image data before import', () {
