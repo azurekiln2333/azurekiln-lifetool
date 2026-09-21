@@ -1,20 +1,22 @@
+import 'dart:convert';
+
 enum LifeCategory { clothing, food, housing, travel }
 
 extension LifeCategoryKey on LifeCategory {
   String get key => switch (this) {
-        LifeCategory.clothing => 'clothing',
-        LifeCategory.food => 'food',
-        LifeCategory.housing => 'housing',
-        LifeCategory.travel => 'travel',
-      };
+    LifeCategory.clothing => 'clothing',
+    LifeCategory.food => 'food',
+    LifeCategory.housing => 'housing',
+    LifeCategory.travel => 'travel',
+  };
 
   static LifeCategory fromKey(String value) => switch (value) {
-        'clothing' => LifeCategory.clothing,
-        'food' => LifeCategory.food,
-        'housing' => LifeCategory.housing,
-        'travel' => LifeCategory.travel,
-        _ => throw const FormatException('Unknown life category'),
-      };
+    'clothing' => LifeCategory.clothing,
+    'food' => LifeCategory.food,
+    'housing' => LifeCategory.housing,
+    'travel' => LifeCategory.travel,
+    _ => throw const FormatException('Unknown life category'),
+  };
 }
 
 const categoryDetailKeys = <LifeCategory, List<String>>{
@@ -67,21 +69,21 @@ class LifeItem {
   final DateTime updatedAt;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'category': category.key,
-        'quantity': quantity,
-        'unit': unit,
-        'brand': brand,
-        'purchasePlace': purchasePlace,
-        'purchaseDate': purchaseDate?.toIso8601String(),
-        'notes': notes,
-        'imageBase64': imageBase64,
-        'imageMimeType': imageMimeType,
-        'details': details,
-        'createdAt': createdAt.toIso8601String(),
-        'updatedAt': updatedAt.toIso8601String(),
-      };
+    'id': id,
+    'name': name,
+    'category': category.key,
+    'quantity': quantity,
+    'unit': unit,
+    'brand': brand,
+    'purchasePlace': purchasePlace,
+    'purchaseDate': purchaseDate?.toIso8601String(),
+    'notes': notes,
+    'imageBase64': imageBase64,
+    'imageMimeType': imageMimeType,
+    'details': details,
+    'createdAt': createdAt.toIso8601String(),
+    'updatedAt': updatedAt.toIso8601String(),
+  };
 
   factory LifeItem.fromJson(Map<String, dynamic> json) {
     String requiredString(String key) {
@@ -92,19 +94,23 @@ class LifeItem {
       return value;
     }
 
-    String optionalString(String key) => json[key] is String ? json[key] as String : '';
+    String optionalString(String key) =>
+        json[key] is String ? json[key] as String : '';
 
     DateTime? optionalDate(String key) {
       final value = json[key];
       if (value == null || value == '') return null;
       if (value is! String) throw FormatException('Invalid date field: $key');
-      return DateTime.tryParse(value) ?? (throw FormatException('Invalid date field: $key'));
+      return DateTime.tryParse(value) ??
+          (throw FormatException('Invalid date field: $key'));
     }
 
     final rawDetails = json['details'];
     final details = <String, String>{};
     if (rawDetails != null) {
-      if (rawDetails is! Map) throw const FormatException('Invalid details field');
+      if (rawDetails is! Map) {
+        throw const FormatException('Invalid details field');
+      }
       for (final entry in rawDetails.entries) {
         if (entry.key is! String || entry.value is! String) {
           throw const FormatException('Invalid detail value');
@@ -112,6 +118,15 @@ class LifeItem {
         if ((entry.value as String).trim().isNotEmpty) {
           details[entry.key as String] = entry.value as String;
         }
+      }
+    }
+
+    final imageBase64 = optionalString('imageBase64');
+    if (imageBase64.isNotEmpty) {
+      try {
+        base64Decode(imageBase64);
+      } on FormatException {
+        throw const FormatException('Invalid image data');
       }
     }
 
@@ -125,7 +140,7 @@ class LifeItem {
       purchasePlace: optionalString('purchasePlace'),
       purchaseDate: optionalDate('purchaseDate'),
       notes: optionalString('notes'),
-      imageBase64: optionalString('imageBase64'),
+      imageBase64: imageBase64,
       imageMimeType: optionalString('imageMimeType'),
       details: details,
       createdAt: optionalDate('createdAt') ?? DateTime.now(),

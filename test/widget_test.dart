@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifetool/data/item_repository.dart';
@@ -69,6 +71,18 @@ void main() {
     final merged = ItemTransferService.merge([original], [updated, added]);
 
     expect(merged.map((item) => item.name), ['新名称', '新增物品']);
+  });
+
+  test('backup rejects invalid image data before import', () {
+    expect(
+      () => ItemTransferService.decode(
+        Uint8List.fromList(
+          '{"format":"lifetool-item-backup","version":1,"items":[{"id":"bad","name":"损坏图片","category":"food","imageBase64":"not-base64"}]}'
+              .codeUnits,
+        ),
+      ),
+      throwsFormatException,
+    );
   });
 
   testWidgets('dashboard shows four life categories and opens item editor', (
