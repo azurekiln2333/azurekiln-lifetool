@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../models/life_item.dart';
 import '../services/image_asset_provider.dart';
 import '../services/image_asset_store.dart';
+import '../services/item_insights.dart';
 import '../services/item_transfer_service.dart';
 import 'item_detail_page.dart';
 import 'item_editor_page.dart';
@@ -26,6 +27,10 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   List<LifeItem> _items = [];
   LifeCategory? _selectedCategory;
+  String? _selectedLocation;
+  ItemSortMode _sortMode = ItemSortMode.updated;
+  bool _showFavoritesOnly = false;
+  bool _showArchived = false;
   String _query = '';
   bool _loading = true;
   int _currentIndex = 0;
@@ -87,13 +92,40 @@ class _HomePageState extends State<HomePage> {
 
   List<LifeItem> get _filteredItems {
     final query = _query.trim().toLowerCase();
-    return _items.where((item) {
+    final filtered = _items.where((item) {
       final matchesCategory =
           _selectedCategory == null || item.category == _selectedCategory;
+      final matchesLocation =
+          _selectedLocation == null || item.location == _selectedLocation;
+      final matchesFavorite = !_showFavoritesOnly || item.favorite;
+      final matchesArchive = _showArchived || !item.archived;
       final searchable = '${item.name} ${item.brand} ${item.notes}'
+          ' ${item.location} ${item.tags.join(' ')}'
           .toLowerCase();
-      return matchesCategory && (query.isEmpty || searchable.contains(query));
+      return matchesCategory &&
+          matchesLocation &&
+          matchesFavorite &&
+          matchesArchive &&
+          (query.isEmpty || searchable.contains(query));
     }).toList();
+    filtered.sort((a, b) {
+      switch (_sortMode) {
+        case ItemSortMode.name:
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        case ItemSortMode.price:
+          return (b.purchasePrice ?? 0).compareTo(a.purchasePrice ?? 0);
+        case ItemSortMode.reminder:
+          final aDate = ItemInsights.reminders([a]).firstOrNull?.date;
+          final bDate = ItemInsights.reminders([b]).firstOrNull?.date;
+          if (aDate == null && bDate == null) return 0;
+          if (aDate == null) return 1;
+          if (bDate == null) return -1;
+          return aDate.compareTo(bDate);
+        case ItemSortMode.updated:
+          return b.updatedAt.compareTo(a.updatedAt);
+      }
+    });
+    return filtered;
   }
 
   Future<void> _openEditor([LifeItem? item]) async {
@@ -443,6 +475,12 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildFilters(BuildContext context) {
     final text = AppLocalizations.of(context);
+    final locations = _items
+        .map((item) => item.location.trim())
+        .where((location) => location.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -462,6 +500,43 @@ class _HomePageState extends State<HomePage> {
                 onSelected: (_) => setState(() => _selectedCategory = category),
               ),
             ),
+          ),
+          FilterChip(
+            label: Text(text.favoritesOnly),
+            selected: _showFavoritesOnly,
+            onSelected: (value) => setState(() => _showFavoritesOnly = value),
+          ),
+          const SizedBox(width: 8),
+          FilterChip(
+            label: Text(text.showArchived),
+            selected: _showArchived,
+            onSelected: (value) => setState(() => _showArchived = value),
+          ),
+          const SizedBox(width: 8),
+          ...locations.map(
+            (location) => Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                label: Text(location),
+                selected: _selectedLocation == location,
+                onSelected: (value) => setState(
+                  () => _selectedLocation = value ? location : null,
+                ),
+              ),
+            ),
+          ),
+          DropdownButton<ItemSortMode>(
+            value: _sortMode,
+            underline: const SizedBox.shrink(),
+            items: ItemSortMode.values
+                .map(
+                  (mode) => DropdownMenuItem(
+                    value: mode,
+                    child: Text(text.sortLabel(mode.name)),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) => setState(() => _sortMode = value ?? _sortMode),
           ),
         ],
       ),

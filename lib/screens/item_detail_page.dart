@@ -165,6 +165,16 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               _buildCarousel(context, instructionPaths),
             ],
           ],
+          for (final entry in item.attachmentPaths.entries)
+            if (entry.value.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Text(
+                text.attachmentLabel(entry.key),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              _buildCarousel(context, entry.value),
+            ],
         ],
       ),
     );

@@ -2,6 +2,8 @@ import '../models/life_item.dart';
 
 enum ReminderKind { expiry, warranty }
 
+enum ItemSortMode { updated, name, price, reminder }
+
 class ItemReminder {
   const ItemReminder({
     required this.item,

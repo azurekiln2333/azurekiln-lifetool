@@ -46,6 +46,7 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
   late final String _draftId;
   late List<String> _imagePaths;
   late Map<String, List<String>> _detailImagePaths;
+  late Map<String, List<String>> _attachmentPaths;
 
   static const _dateDetailKeys = {
     'productionDate',
@@ -53,6 +54,8 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
     'warrantyDate',
     'documentExpiry',
   };
+
+  static const _attachmentRoles = ['receipt', 'manual', 'warranty', 'service'];
 
   @override
   void initState() {
@@ -92,6 +95,10 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
     _imagePaths = [...?item?.imagePaths];
     _detailImagePaths = {
       for (final entry in item?.detailImagePaths.entries ?? <MapEntry<String, List<String>>>{})
+        entry.key: [...entry.value],
+    };
+    _attachmentPaths = {
+      for (final entry in item?.attachmentPaths.entries ?? <MapEntry<String, List<String>>>{})
         entry.key: [...entry.value],
     };
     _detailControllers = {
@@ -134,7 +141,7 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
     super.dispose();
   }
 
-  Future<void> _pickImages({String? role}) async {
+  Future<void> _pickImages({String? role, bool attachment = false}) async {
     final text = AppLocalizations.of(context);
     try {
       final files = await ImagePickerService.pickImages();
@@ -155,6 +162,11 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
           _imagePaths = [..._imagePaths, ...paths];
           _imageBase64 = '';
           _imageMimeType = _mimeType(files.first.extension);
+        } else if (attachment) {
+          _attachmentPaths[role] = [
+            ...(_attachmentPaths[role] ?? <String>[]),
+            ...paths,
+          ];
         } else {
           _detailImagePaths[role] = [
             ...(_detailImagePaths[role] ?? <String>[]),
@@ -167,11 +179,24 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
     }
   }
 
-  Future<void> _removeImage(String path, {String? role}) async {
+  Future<void> _removeImage(
+    String path, {
+    String? role,
+    bool attachment = false,
+  }) async {
     setState(() {
       if (role == null) {
         _imagePaths = _imagePaths.where((entry) => entry != path).toList();
         if (_imagePaths.isEmpty) _imageBase64 = '';
+      } else if (attachment) {
+        final paths = (_attachmentPaths[role] ?? [])
+            .where((entry) => entry != path)
+            .toList();
+        if (paths.isEmpty) {
+          _attachmentPaths.remove(role);
+        } else {
+          _attachmentPaths[role] = paths;
+        }
       } else {
         final paths = (_detailImagePaths[role] ?? [])
             .where((entry) => entry != path)
@@ -186,9 +211,16 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
     await imageAssetStore.deletePaths([path]);
   }
 
-  void _moveImage(int index, int delta, {String? role}) {
+  void _moveImage(
+    int index,
+    int delta, {
+    String? role,
+    bool attachment = false,
+  }) {
     final paths = role == null
         ? _imagePaths
+        : attachment
+        ? (_attachmentPaths[role] ?? [])
         : (_detailImagePaths[role] ?? []);
     final target = index + delta;
     if (target < 0 || target >= paths.length) return;
@@ -198,6 +230,8 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
       next.insert(target, value);
       if (role == null) {
         _imagePaths = next;
+      } else if (attachment) {
+        _attachmentPaths[role] = next;
       } else {
         _detailImagePaths[role] = next;
       }
@@ -269,6 +303,7 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
       imageMimeType: _imageMimeType,
       imagePaths: _imagePaths,
       detailImagePaths: _detailImagePaths,
+      attachmentPaths: _attachmentPaths,
       favorite: _favorite,
       archived: _archived,
       tags: _tagsController.text
@@ -425,6 +460,8 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
             const SizedBox(height: 12),
             ..._buildCategoryFields(context),
             const SizedBox(height: 28),
+            ..._buildAttachmentFields(context),
+            const SizedBox(height: 28),
             FilledButton.icon(
               onPressed: _save,
               icon: const Icon(Icons.check),
@@ -470,6 +507,7 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
     BuildContext context,
     List<String> paths, {
     required String? role,
+    bool attachment = false,
   }) {
     final text = AppLocalizations.of(context);
     if (paths.isEmpty && role == null && _imageBase64.isNotEmpty) {
@@ -503,7 +541,11 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
                         top: 0,
                         child: IconButton(
                           tooltip: text.removeImage,
-                          onPressed: () => _removeImage(path, role: role),
+                          onPressed: () => _removeImage(
+                            path,
+                            role: role,
+                            attachment: attachment,
+                          ),
                           icon: const Icon(Icons.close),
                         ),
                       ),
@@ -517,7 +559,12 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
                       tooltip: text.moveImageLeft,
                       onPressed: index == 0
                           ? null
-                          : () => _moveImage(index, -1, role: role),
+                          : () => _moveImage(
+                              index,
+                              -1,
+                              role: role,
+                              attachment: attachment,
+                            ),
                       icon: const Icon(Icons.chevron_left, size: 18),
                     ),
                     Text('${index + 1}'),
@@ -525,7 +572,12 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
                       tooltip: text.moveImageRight,
                       onPressed: index == paths.length - 1
                           ? null
-                          : () => _moveImage(index, 1, role: role),
+                          : () => _moveImage(
+                              index,
+                              1,
+                              role: role,
+                              attachment: attachment,
+                            ),
                       icon: const Icon(Icons.chevron_right, size: 18),
                     ),
                   ],
@@ -559,6 +611,34 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
       );
     },
   );
+
+  List<Widget> _buildAttachmentFields(BuildContext context) {
+    final text = AppLocalizations.of(context);
+    return [
+      Text(
+        text.attachments,
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+      const SizedBox(height: 12),
+      for (final role in _attachmentRoles) ...[
+        Text(text.attachmentLabel(role)),
+        const SizedBox(height: 8),
+        _buildMediaStrip(
+          context,
+          _attachmentPaths[role] ?? const [],
+          role: role,
+          attachment: true,
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => _pickImages(role: role, attachment: true),
+          icon: const Icon(Icons.attach_file_outlined),
+          label: Text(text.addAttachment),
+        ),
+        const SizedBox(height: 12),
+      ],
+    ];
+  }
 
   List<Widget> _buildCategoryFields(BuildContext context) {
     final text = AppLocalizations.of(context);

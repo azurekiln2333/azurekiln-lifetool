@@ -140,6 +140,14 @@ class AppLocalizations {
   String get currencySymbol => _english ? 'CNY' : '￥';
   String get locationStatistics => _text('位置分布', 'Locations');
   String get noLocationData => _text('还没有填写位置', 'No location data');
+  String get favoritesOnly => _text('只看收藏', 'Favorites only');
+  String get showArchived => _text('显示归档', 'Show archived');
+  String sortLabel(String mode) => switch (mode) {
+    'name' => _text('按名称', 'By name'),
+    'price' => _text('按价格', 'By price'),
+    'reminder' => _text('按提醒', 'By reminder'),
+    _ => _text('按最近更新', 'Recently updated'),
+  };
   String get backupFormatDescription => _text('ZIP 包含物品数据、图片资源和清单文件。', 'The ZIP contains item data, image resources and a manifest.');
   String get helpBody => _text(
     '添加物品时可以选择多张图片。图片会保存到应用数据目录的 images 文件夹。导出备份会把数据和图片一起打包，导入后会自动恢复。',
@@ -154,6 +162,16 @@ class AppLocalizations {
   String get moveImageRight => _text('向后移动', 'Move later');
   String get removeAttachment => _text('移除附件', 'Remove attachment');
   String get noInstructionImage => _text('暂无使用说明图片', 'No instruction images');
+  String get attachments => _text('资料附件', 'Attachments');
+  String get addAttachment => _text('添加附件图片', 'Add attachment images');
+
+  String attachmentLabel(String role) => switch (role) {
+    'receipt' => _text('收据/发票', 'Receipt / invoice'),
+    'manual' => _text('说明书', 'Manual'),
+    'warranty' => _text('保修凭证', 'Warranty proof'),
+    'service' => _text('维修记录', 'Service record'),
+    _ => role,
+  };
 
   String categoryLabel(LifeCategory category) => switch (category) {
     LifeCategory.clothing => clothing,
