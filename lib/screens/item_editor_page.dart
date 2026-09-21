@@ -25,11 +25,22 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
   late final TextEditingController _brandController;
   late final TextEditingController _purchasePlaceController;
   late final TextEditingController _purchaseDateController;
+  late final TextEditingController _locationController;
+  late final TextEditingController _priceController;
+  late final TextEditingController _currencyController;
+  late final TextEditingController _serialNumberController;
+  late final TextEditingController _barcodeController;
+  late final TextEditingController _tagsController;
   late final TextEditingController _notesController;
   late final Map<String, TextEditingController> _detailControllers;
   late final Map<String, DateTime?> _detailDates;
   LifeCategory _category = LifeCategory.clothing;
   DateTime? _purchaseDate;
+  DateTime? _expiryDate;
+  DateTime? _warrantyDate;
+  bool _favorite = false;
+  bool _archived = false;
+  int _reminderDays = 30;
   String _imageBase64 = '';
   String _imageMimeType = '';
   late final String _draftId;
@@ -59,8 +70,23 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
     _purchaseDateController = TextEditingController(
       text: item?.purchaseDate == null ? '' : _formatDate(item!.purchaseDate!),
     );
+    _locationController = TextEditingController(text: item?.location ?? '');
+    _priceController = TextEditingController(
+      text: item?.purchasePrice?.toString() ?? '',
+    );
+    _currencyController = TextEditingController(text: item?.currency ?? 'CNY');
+    _serialNumberController = TextEditingController(
+      text: item?.serialNumber ?? '',
+    );
+    _barcodeController = TextEditingController(text: item?.barcode ?? '');
+    _tagsController = TextEditingController(text: item?.tags.join(', ') ?? '');
     _notesController = TextEditingController(text: item?.notes ?? '');
     _purchaseDate = item?.purchaseDate;
+    _expiryDate = item?.expiryDate ?? DateTime.tryParse(item?.details['expiryDate'] ?? '');
+    _warrantyDate = item?.warrantyDate ?? DateTime.tryParse(item?.details['warrantyDate'] ?? '');
+    _favorite = item?.favorite ?? false;
+    _archived = item?.archived ?? false;
+    _reminderDays = item?.reminderDays ?? 30;
     _imageBase64 = item?.imageBase64 ?? '';
     _imageMimeType = item?.imageMimeType ?? '';
     _imagePaths = [...?item?.imagePaths];
@@ -95,6 +121,12 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
     _brandController.dispose();
     _purchasePlaceController.dispose();
     _purchaseDateController.dispose();
+    _locationController.dispose();
+    _priceController.dispose();
+    _currencyController.dispose();
+    _serialNumberController.dispose();
+    _barcodeController.dispose();
+    _tagsController.dispose();
     _notesController.dispose();
     for (final controller in _detailControllers.values) {
       controller.dispose();
@@ -237,6 +269,24 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
       imageMimeType: _imageMimeType,
       imagePaths: _imagePaths,
       detailImagePaths: _detailImagePaths,
+      favorite: _favorite,
+      archived: _archived,
+      tags: _tagsController.text
+          .split(',')
+          .map((tag) => tag.trim())
+          .where((tag) => tag.isNotEmpty)
+          .toSet()
+          .toList(),
+      location: _locationController.text.trim(),
+      purchasePrice: double.tryParse(_priceController.text.trim()),
+      currency: _currencyController.text.trim().isEmpty
+          ? 'CNY'
+          : _currencyController.text.trim().toUpperCase(),
+      serialNumber: _serialNumberController.text.trim(),
+      barcode: _barcodeController.text.trim(),
+      expiryDate: _expiryDate,
+      warrantyDate: _warrantyDate,
+      reminderDays: _reminderDays,
       details: details,
       createdAt: widget.item?.createdAt ?? now,
       updatedAt: now,
@@ -314,6 +364,56 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
               controller: _purchaseDateController,
               label: text.purchaseDate,
               onTap: _pickPurchaseDate,
+            ),
+            const SizedBox(height: 12),
+            _textField(_locationController, text.location),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: _textField(_priceController, text.purchasePrice)),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 96,
+                  child: _textField(_currencyController, text.currency),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _textField(_serialNumberController, text.serialNumber),
+            const SizedBox(height: 12),
+            _textField(_barcodeController, text.barcode),
+            const SizedBox(height: 12),
+            _textField(_tagsController, text.tagsHint),
+            const SizedBox(height: 4),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: Text(text.favorite),
+              value: _favorite,
+              onChanged: (value) => setState(() => _favorite = value),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: Text(text.archived),
+              value: _archived,
+              onChanged: (value) => setState(() => _archived = value),
+            ),
+            DropdownButtonFormField<int>(
+              initialValue: _reminderDays,
+              decoration: InputDecoration(
+                labelText: text.reminderWindow,
+                prefixIcon: const Icon(Icons.notifications_none_outlined),
+              ),
+              items: [7, 14, 30, 60, 90]
+                  .map(
+                    (days) => DropdownMenuItem(
+                      value: days,
+                      child: Text(text.daysBefore(days)),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) => setState(
+                () => _reminderDays = value ?? _reminderDays,
+              ),
             ),
             const SizedBox(height: 12),
             _textField(_notesController, text.notes, maxLines: 4),
@@ -489,7 +589,6 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
           'specification',
           'dosage',
           'contraindications',
-          'instructions',
         }.contains(key);
         final isMedicine = _detailControllers['kind']?.text == 'medicine';
         if (medicineOnly && !isMedicine) return const SizedBox.shrink();
@@ -510,8 +609,7 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
                 ),
         );
       }),
-      if (_category == LifeCategory.food &&
-          _detailControllers['kind']?.text == 'medicine') ...[
+      if (_category == LifeCategory.food) ...[
         const SizedBox(height: 4),
         Text(
           text.addInstructionImage,

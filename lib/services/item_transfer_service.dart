@@ -56,6 +56,9 @@ class ItemTransferService {
       for (final paths in item.detailImagePaths.values) {
         resourcePaths.addAll(paths);
       }
+      for (final paths in item.attachmentPaths.values) {
+        resourcePaths.addAll(paths);
+      }
     }
     for (final path in resourcePaths) {
       final bytes = await imageAssetStore.readBytes(path);
@@ -132,10 +135,21 @@ class ItemTransferService {
         );
         if (paths.isNotEmpty) detailImagePaths[entry.key] = paths;
       }
+      final attachmentPaths = <String, List<String>>{};
+      for (final entry in item.attachmentPaths.entries) {
+        final paths = await _restorePaths(
+          item.id,
+          entry.value,
+          backup.resources,
+          role: entry.key,
+        );
+        if (paths.isNotEmpty) attachmentPaths[entry.key] = paths;
+      }
       restored.add(
         item.copyWith(
           imagePaths: imagePaths,
           detailImagePaths: detailImagePaths,
+          attachmentPaths: attachmentPaths,
           imageBase64: imageBase64,
         ),
       );

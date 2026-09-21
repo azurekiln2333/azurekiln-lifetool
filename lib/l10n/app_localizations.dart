@@ -64,6 +64,15 @@ class AppLocalizations {
   String get material => _text('材质', 'Material');
   String get season => _text('季节', 'Season');
   String get location => _text('房间/位置', 'Room / location');
+  String get purchasePrice => _text('购买价格', 'Purchase price');
+  String get currency => _text('币种', 'Currency');
+  String get serialNumber => _text('序列号', 'Serial number');
+  String get barcode => _text('条码', 'Barcode');
+  String get tagsHint => _text('标签（用逗号分隔）', 'Tags, separated by commas');
+  String get favorite => _text('收藏', 'Favorite');
+  String get archived => _text('归档', 'Archived');
+  String get reminderWindow => _text('提前提醒', 'Reminder window');
+  String daysBefore(int days) => _english ? '$days days before' : '提前 $days 天';
   String get warrantyDate => _text('保修到期日', 'Warranty expiry');
   String get usage => _text('使用场景', 'Usage');
   String get model => _text('型号', 'Model');

@@ -52,6 +52,18 @@ class LifeItem {
     this.imageMimeType = '',
     this.imagePaths = const [],
     this.detailImagePaths = const {},
+    this.attachmentPaths = const {},
+    this.favorite = false,
+    this.archived = false,
+    this.tags = const [],
+    this.location = '',
+    this.purchasePrice,
+    this.currency = 'CNY',
+    this.serialNumber = '',
+    this.barcode = '',
+    this.expiryDate,
+    this.warrantyDate,
+    this.reminderDays = 30,
     this.details = const {},
   });
 
@@ -68,6 +80,18 @@ class LifeItem {
   final String imageMimeType;
   final List<String> imagePaths;
   final Map<String, List<String>> detailImagePaths;
+  final Map<String, List<String>> attachmentPaths;
+  final bool favorite;
+  final bool archived;
+  final List<String> tags;
+  final String location;
+  final double? purchasePrice;
+  final String currency;
+  final String serialNumber;
+  final String barcode;
+  final DateTime? expiryDate;
+  final DateTime? warrantyDate;
+  final int reminderDays;
   final Map<String, String> details;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -86,6 +110,18 @@ class LifeItem {
       'imageMimeType': imageMimeType,
       'imagePaths': imagePaths,
       'detailImagePaths': detailImagePaths,
+      'attachmentPaths': attachmentPaths,
+      'favorite': favorite,
+      'archived': archived,
+      'tags': tags,
+      'location': location,
+      'purchasePrice': purchasePrice,
+      'currency': currency,
+      'serialNumber': serialNumber,
+      'barcode': barcode,
+      'expiryDate': expiryDate?.toIso8601String(),
+      'warrantyDate': warrantyDate?.toIso8601String(),
+      'reminderDays': reminderDays,
       'details': details,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
@@ -155,6 +191,32 @@ class LifeItem {
         if (paths.isNotEmpty) detailImagePaths[entry.key as String] = paths;
       }
     }
+    final rawAttachmentPaths = json['attachmentPaths'];
+    final attachmentPaths = <String, List<String>>{};
+    if (rawAttachmentPaths is Map) {
+      for (final entry in rawAttachmentPaths.entries) {
+        if (entry.key is! String || entry.value is! List) continue;
+        final paths = (entry.value as List)
+            .whereType<String>()
+            .where(_isRelativePath)
+            .toList();
+        if (paths.isNotEmpty) attachmentPaths[entry.key as String] = paths;
+      }
+    }
+
+    DateTime? optionalDateWithDetail(String key) {
+      final direct = optionalDate(key);
+      if (direct != null) return direct;
+      return DateTime.tryParse(details[key] ?? '');
+    }
+
+    final rawPrice = json['purchasePrice'];
+    final purchasePrice = rawPrice is num ? rawPrice.toDouble() : null;
+    final rawReminderDays = json['reminderDays'];
+    final reminderDays = rawReminderDays is num && rawReminderDays >= 0
+        ? rawReminderDays.toInt()
+        : 30;
+    final rawTags = json['tags'];
 
     return LifeItem(
       id: requiredString('id'),
@@ -170,6 +232,20 @@ class LifeItem {
       imageMimeType: optionalString('imageMimeType'),
       imagePaths: imagePaths,
       detailImagePaths: detailImagePaths,
+      attachmentPaths: attachmentPaths,
+      favorite: json['favorite'] == true,
+      archived: json['archived'] == true,
+      tags: rawTags is List ? rawTags.whereType<String>().toList() : const [],
+      location: optionalString('location'),
+      purchasePrice: purchasePrice,
+      currency: optionalString('currency').isEmpty
+          ? 'CNY'
+          : optionalString('currency'),
+      serialNumber: optionalString('serialNumber'),
+      barcode: optionalString('barcode'),
+      expiryDate: optionalDateWithDetail('expiryDate'),
+      warrantyDate: optionalDateWithDetail('warrantyDate'),
+      reminderDays: reminderDays,
       details: details,
       createdAt: optionalDate('createdAt') ?? DateTime.now(),
       updatedAt: optionalDate('updatedAt') ?? DateTime.now(),
@@ -190,6 +266,18 @@ class LifeItem {
     String? imageMimeType,
     List<String>? imagePaths,
     Map<String, List<String>>? detailImagePaths,
+    Map<String, List<String>>? attachmentPaths,
+    bool? favorite,
+    bool? archived,
+    List<String>? tags,
+    String? location,
+    Object? purchasePrice = _unset,
+    String? currency,
+    String? serialNumber,
+    String? barcode,
+    DateTime? expiryDate,
+    DateTime? warrantyDate,
+    int? reminderDays,
     Map<String, String>? details,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -207,6 +295,20 @@ class LifeItem {
     imageMimeType: imageMimeType ?? this.imageMimeType,
     imagePaths: imagePaths ?? this.imagePaths,
     detailImagePaths: detailImagePaths ?? this.detailImagePaths,
+    attachmentPaths: attachmentPaths ?? this.attachmentPaths,
+    favorite: favorite ?? this.favorite,
+    archived: archived ?? this.archived,
+    tags: tags ?? this.tags,
+    location: location ?? this.location,
+    purchasePrice: identical(purchasePrice, _unset)
+        ? this.purchasePrice
+        : purchasePrice as double?,
+    currency: currency ?? this.currency,
+    serialNumber: serialNumber ?? this.serialNumber,
+    barcode: barcode ?? this.barcode,
+    expiryDate: expiryDate ?? this.expiryDate,
+    warrantyDate: warrantyDate ?? this.warrantyDate,
+    reminderDays: reminderDays ?? this.reminderDays,
     details: details ?? this.details,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -217,4 +319,6 @@ class LifeItem {
       !value.startsWith('/') &&
       !value.contains('\\') &&
       !value.split('/').contains('..');
+
+  static const _unset = Object();
 }

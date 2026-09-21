@@ -71,6 +71,11 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context);
     final item = widget.item;
+    final detailEntries = item.details.entries
+        .where((entry) => entry.key != 'instructions')
+        .toList();
+    final instructionText = item.details['instructions'] ?? '';
+    final instructionPaths = item.detailImagePaths['instructions'] ?? const <String>[];
     return Scaffold(
       appBar: AppBar(
         title: Text(item.name),
@@ -115,7 +120,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               ),
             if (item.notes.isNotEmpty) _InfoRow(text.notes, item.notes),
           ]),
-          if (item.details.isNotEmpty) ...[
+          if (detailEntries.isNotEmpty) ...[
             const SizedBox(height: 24),
             Text(
               text.categoryInformation,
@@ -124,7 +129,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             const SizedBox(height: 12),
             _buildInfoCard(
               context,
-              item.details.entries
+              detailEntries
                   .map(
                     (entry) => _InfoRow(
                       text.detailLabel(entry.key),
@@ -134,18 +139,22 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   .toList(),
             ),
           ],
-          if ((item.detailImagePaths['instructions'] ?? []).isNotEmpty) ...[
+          if (instructionText.isNotEmpty || instructionPaths.isNotEmpty) ...[
             const SizedBox(height: 24),
             Text(
               text.instructions,
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 12),
-            _buildCarousel(
-              context,
-              item.detailImagePaths['instructions']!,
-              emptyLabel: text.noInstructionImage,
-            ),
+            if (instructionText.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _buildInfoCard(context, [
+                _InfoRow(text.instructions, _date(instructionText)),
+              ]),
+            ],
+            if (instructionPaths.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _buildCarousel(context, instructionPaths),
+            ],
           ],
         ],
       ),
@@ -177,11 +186,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     child: Center(child: Icon(icon, size: 64, color: Theme.of(context).colorScheme.primary)),
   );
 
-  Widget _buildCarousel(
-    BuildContext context,
-    List<String> paths, {
-    String? emptyLabel,
-  }) {
+  Widget _buildCarousel(BuildContext context, List<String> paths) {
     final text = AppLocalizations.of(context);
     if (paths.isEmpty) {
       return _emptyImage(context, Theme.of(context).colorScheme.primaryContainer, Icons.image_outlined);
