@@ -2,14 +2,14 @@
 
 ## Ordered Checklist
 
-1. Add Flutter dependencies for local preferences and cross-platform file selection.
-2. Add `LifeCategory` and `LifeItem` with JSON serialization and category field metadata.
-3. Add the local repository and JSON import/export service with validation and stable-ID merge semantics.
-4. Replace the counter app with a Material 3 localized shell and dashboard.
-5. Implement item editor with common fields, dynamic category fields, date pickers, and image import.
-6. Implement item detail, edit, delete confirmation, search, category filters, and import/export actions.
-7. Add model, repository, and widget interaction tests.
-8. Run formatting, analysis, tests, and a production build check where the local Flutter toolchain supports it.
+1. [x] Add Flutter dependencies for local preferences and cross-platform file selection.
+2. [x] Add `LifeCategory` and `LifeItem` with JSON serialization and category field metadata.
+3. [x] Add the local repository and JSON import/export service with validation and stable-ID merge semantics.
+4. [x] Replace the counter app with a Material 3 localized shell and dashboard.
+5. [x] Implement item editor with common fields, dynamic category fields, date pickers, and image import.
+6. [x] Implement item detail, edit, delete confirmation, search, category filters, and import/export actions.
+7. [x] Add model, repository, and widget interaction tests.
+8. [x] Run formatting, analysis, tests, and a production build check where the local Flutter toolchain supports it.
 
 ## Validation
 
