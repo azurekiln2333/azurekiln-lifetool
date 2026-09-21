@@ -131,6 +131,9 @@ class AppLocalizations {
   String get reminderSubtitle =>
       _text('集中查看即将到期和保修到期的物品', 'Track upcoming expiry and warranty dates');
   String get noReminders => _text('当前没有需要提醒的物品', 'No reminders right now');
+  String get upcomingTitle => _text('即将处理', 'Coming up');
+  String get activeItems => _text('在用物品', 'Active items');
+  String get favoriteCount => _text('收藏数量', 'Favorites');
   String get expiryReminder => _text('有效期到期', 'Expiry');
   String get warrantyReminder => _text('保修到期', 'Warranty');
   String get overdue => _text('已逾期', 'Overdue');
@@ -140,6 +143,14 @@ class AppLocalizations {
   String get currencySymbol => _english ? 'CNY' : '￥';
   String get locationStatistics => _text('位置分布', 'Locations');
   String get noLocationData => _text('还没有填写位置', 'No location data');
+  String get archiveTitle => _text('归档物品', 'Archived items');
+  String get archiveDescription => _text('查看并恢复暂时不使用的物品', 'Review and restore items set aside');
+  String get noArchivedItems => _text('还没有归档物品', 'No archived items');
+  String get restore => _text('恢复', 'Restore');
+  String get catalogTitle => _text('分类与资料', 'Catalog');
+  String get catalogDescription => _text('查看分类、标签和位置分布', 'Review categories, tags and locations');
+  String get tagsTitle => _text('标签', 'Tags');
+  String get noTags => _text('还没有标签', 'No tags yet');
   String get favoritesOnly => _text('只看收藏', 'Favorites only');
   String get showArchived => _text('显示归档', 'Show archived');
   String sortLabel(String mode) => switch (mode) {

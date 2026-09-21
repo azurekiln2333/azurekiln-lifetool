@@ -311,6 +311,10 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(height: 20),
           _buildCategoryGrid(context),
+          const SizedBox(height: 20),
+          _buildOverviewMetrics(context),
+          const SizedBox(height: 20),
+          _buildUpcomingReminders(context),
           const SizedBox(height: 28),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -385,6 +389,7 @@ class _HomePageState extends State<HomePage> {
       loadError: _loadError,
       onImport: _importItems,
       onExport: _exportItems,
+      onUpdateItem: _replaceItem,
       onLocaleChanged: widget.onLocaleChanged,
     );
   }
@@ -470,6 +475,85 @@ class _HomePageState extends State<HomePage> {
           }).toList(),
         );
       },
+    );
+  }
+
+  Widget _buildOverviewMetrics(BuildContext context) {
+    final text = AppLocalizations.of(context);
+    final active = _items.where((item) => !item.archived).toList();
+    return SizedBox(
+      height: 92,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          _overviewMetric(context, text.activeItems, active.length),
+          _overviewMetric(
+            context,
+            text.favoriteCount,
+            active.where((item) => item.favorite).length,
+          ),
+          _overviewMetric(
+            context,
+            text.attachmentCount,
+            ItemInsights.attachmentCount(active),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _overviewMetric(BuildContext context, String label, int value) =>
+      SizedBox(
+        width: 138,
+        child: Card(
+          margin: const EdgeInsets.only(right: 10),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text('$value', style: Theme.of(context).textTheme.titleLarge),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _buildUpcomingReminders(BuildContext context) {
+    final text = AppLocalizations.of(context);
+    final reminders = ItemInsights.reminders(_items).take(3).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          text.upcomingTitle,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 10),
+        if (reminders.isEmpty)
+          Text(text.noReminders)
+        else
+          ...reminders.map(
+            (reminder) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                reminder.kind == ReminderKind.expiry
+                    ? Icons.event_busy_outlined
+                    : Icons.build_circle_outlined,
+              ),
+              title: Text(reminder.item.name),
+              subtitle: Text(
+                reminder.kind == ReminderKind.expiry
+                    ? text.expiryReminder
+                    : text.warrantyReminder,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _openDetail(reminder.item),
+            ),
+          ),
+      ],
     );
   }
 
