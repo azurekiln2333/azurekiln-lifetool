@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/item_repository.dart';
@@ -7,8 +8,21 @@ import 'l10n/app_localizations.dart';
 import 'screens/home_page.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(_systemUiOverlayStyle);
   runApp(const LifeToolApp());
 }
+
+const _systemUiOverlayStyle = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  systemNavigationBarColor: Colors.transparent,
+  systemStatusBarContrastEnforced: false,
+  systemNavigationBarContrastEnforced: false,
+  systemNavigationBarDividerColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.dark,
+  systemNavigationBarIconBrightness: Brightness.dark,
+);
 
 class LifeToolApp extends StatefulWidget {
   const LifeToolApp({super.key, this.repository});
@@ -78,6 +92,7 @@ class _LifeToolAppState extends State<LifeToolApp> {
           backgroundColor: colorScheme.surface,
           foregroundColor: colorScheme.onSurface,
           centerTitle: false,
+          systemOverlayStyle: _systemUiOverlayStyle,
         ),
         cardTheme: CardThemeData(
           margin: EdgeInsets.zero,

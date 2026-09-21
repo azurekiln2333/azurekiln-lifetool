@@ -38,8 +38,6 @@ class SettingsPage extends StatelessWidget {
               child: Text(loadError!),
             ),
           ),
-        Text(text.settingsTitle, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 16),
         Card(
           child: Column(
             children: [

@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../models/life_item.dart';
 import '../services/image_asset_provider.dart';
 import '../services/image_asset_store.dart';
+import 'media_preview_page.dart';
 import 'item_editor_page.dart';
 
 class ItemDetailResult {
@@ -228,43 +229,22 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   }
 
   Future<void> _openPreview(BuildContext context, List<String> paths, int initialPage) async {
-    await showDialog<void>(
-      context: context,
-      barrierColor: Colors.black87,
-      builder: (context) => Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: Stack(
-          children: [
-            PageView.builder(
-              controller: PageController(initialPage: initialPage),
-              itemCount: paths.length,
-              itemBuilder: (context, index) => FutureBuilder<String?>(
-                future: imageAssetStore.absolutePath(paths[index]),
-                builder: (context, snapshot) {
-                  final absolutePath = snapshot.data;
-                  final provider = absolutePath == null
-                      ? null
-                      : imageProviderForPath(absolutePath);
-                  return Center(
-                    child: provider == null
-                        ? const Icon(Icons.broken_image_outlined, color: Colors.white, size: 64)
-                        : InteractiveViewer(child: Image(image: provider, fit: BoxFit.contain)),
-                  );
-                },
-              ),
-            ),
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topRight,
-                child: IconButton(
-                  tooltip: AppLocalizations.of(context).cancel,
-                  color: Colors.white,
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
-                ),
-              ),
-            ),
-          ],
+    await Navigator.of(context).push<void>(
+      PageRouteBuilder<void>(
+        opaque: true,
+        transitionDuration: const Duration(milliseconds: 160),
+        reverseTransitionDuration: const Duration(milliseconds: 120),
+        pageBuilder: (_, _, _) => MediaPreviewPage(
+          paths: paths,
+          initialPage: initialPage,
+        ),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          ),
+          child: child,
         ),
       ),
     );
