@@ -1,0 +1,216 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+
+import '../l10n/app_localizations.dart';
+import '../models/life_item.dart';
+import 'item_editor_page.dart';
+
+class ItemDetailResult {
+  const ItemDetailResult({this.item, this.deleted = false});
+
+  const ItemDetailResult.deleted() : item = null, deleted = true;
+
+  final LifeItem? item;
+  final bool deleted;
+}
+
+class ItemDetailPage extends StatefulWidget {
+  const ItemDetailPage({required this.item, super.key});
+
+  final LifeItem item;
+
+  @override
+  State<ItemDetailPage> createState() => _ItemDetailPageState();
+}
+
+class _ItemDetailPageState extends State<ItemDetailPage> {
+  Future<void> _edit() async {
+    final item = await Navigator.of(context).push<LifeItem>(
+      MaterialPageRoute(builder: (_) => ItemEditorPage(item: widget.item)),
+    );
+    if (item != null && mounted) {
+      Navigator.pop(context, ItemDetailResult(item: item));
+    }
+  }
+
+  Future<void> _delete() async {
+    final text = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(text.confirmDeleteTitle),
+        content: Text(text.confirmDeleteBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(text.cancel),
+          ),
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(text.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      Navigator.pop(context, const ItemDetailResult.deleted());
+    }
+  }
+
+  String _date(String value) {
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) return value;
+    return '${parsed.year}-${parsed.month.toString().padLeft(2, '0')}-${parsed.day.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppLocalizations.of(context);
+    final item = widget.item;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(item.name),
+        actions: [
+          IconButton(
+            tooltip: text.edit,
+            onPressed: _edit,
+            icon: const Icon(Icons.edit_outlined),
+          ),
+          IconButton(
+            tooltip: text.delete,
+            onPressed: _delete,
+            icon: const Icon(Icons.delete_outline),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+        children: [
+          _buildImage(context, item),
+          const SizedBox(height: 24),
+          Text(
+            text.commonInformation,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 12),
+          _buildInfoCard(context, [
+            _InfoRow(text.category, text.categoryLabel(item.category)),
+            if (item.quantity.isNotEmpty)
+              _InfoRow(text.quantity, '${item.quantity} ${item.unit}'),
+            if (item.brand.isNotEmpty) _InfoRow(text.brand, item.brand),
+            if (item.purchasePlace.isNotEmpty)
+              _InfoRow(text.purchasePlace, item.purchasePlace),
+            if (item.purchaseDate != null)
+              _InfoRow(
+                text.purchaseDate,
+                _date(item.purchaseDate!.toIso8601String()),
+              ),
+            if (item.notes.isNotEmpty) _InfoRow(text.notes, item.notes),
+          ]),
+          if (item.details.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text(
+              text.categoryInformation,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            _buildInfoCard(
+              context,
+              item.details.entries
+                  .map(
+                    (entry) => _InfoRow(
+                      text.detailLabel(entry.key),
+                      _date(entry.value),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildImage(BuildContext context, LifeItem item) {
+    final colorScheme = Theme.of(context).colorScheme;
+    if (item.imageBase64.isEmpty) {
+      return Container(
+        height: 220,
+        decoration: BoxDecoration(
+          color: colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Center(
+          child: Icon(
+            Icons.inventory_2_outlined,
+            size: 64,
+            color: colorScheme.primary,
+          ),
+        ),
+      );
+    }
+    try {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 360),
+          child: Image.memory(
+            base64Decode(item.imageBase64),
+            fit: BoxFit.cover,
+          ),
+        ),
+      );
+    } on Object {
+      return Container(
+        height: 220,
+        decoration: BoxDecoration(
+          color: colorScheme.errorContainer,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Icon(
+          Icons.broken_image_outlined,
+          size: 64,
+          color: colorScheme.error,
+        ),
+      );
+    }
+  }
+
+  Widget _buildInfoCard(BuildContext context, List<_InfoRow> rows) => Card(
+    color: Theme.of(
+      context,
+    ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Column(
+        children: rows.map((row) => _buildInfoRow(context, row)).toList(),
+      ),
+    ),
+  );
+
+  Widget _buildInfoRow(BuildContext context, _InfoRow row) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 112,
+          child: Text(row.label, style: Theme.of(context).textTheme.bodyMedium),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(row.value, style: Theme.of(context).textTheme.bodyLarge),
+        ),
+      ],
+    ),
+  );
+}
+
+class _InfoRow {
+  const _InfoRow(this.label, this.value);
+
+  final String label;
+  final String value;
+}

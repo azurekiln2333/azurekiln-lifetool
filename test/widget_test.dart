@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lifetool/data/item_repository.dart';
+import 'package:lifetool/main.dart';
+import 'package:lifetool/models/life_item.dart';
+import 'package:lifetool/services/item_transfer_service.dart';
+
+class _MemoryItemRepository implements ItemRepository {
+  _MemoryItemRepository([List<LifeItem>? initial]) : items = [...?initial];
+
+  List<LifeItem> items;
+
+  @override
+  Future<List<LifeItem>> loadItems() async => [...items];
+
+  @override
+  Future<void> saveItems(List<LifeItem> next) async => items = [...next];
+}
+
+void main() {
+  test('item backup round-trips fields and images', () {
+    final item = LifeItem(
+      id: 'medicine-1',
+      name: '常用药',
+      category: LifeCategory.food,
+      imageBase64: 'aGVsbG8=',
+      imageMimeType: 'image/png',
+      details: {
+        'kind': 'medicine',
+        'productionDate': '2026-01-01T00:00:00.000Z',
+        'instructions': '饭后使用',
+      },
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 2),
+    );
+
+    final decoded = ItemTransferService.decode(
+      ItemTransferService.encode([item]),
+    );
+
+    expect(decoded.single.id, item.id);
+    expect(decoded.single.imageBase64, item.imageBase64);
+    expect(decoded.single.details['instructions'], '饭后使用');
+  });
+
+  test('backup merge updates stable ids and appends new items', () {
+    final original = LifeItem(
+      id: 'one',
+      name: '旧名称',
+      category: LifeCategory.housing,
+      createdAt: DateTime.utc(2026),
+      updatedAt: DateTime.utc(2026),
+    );
+    final updated = LifeItem(
+      id: 'one',
+      name: '新名称',
+      category: LifeCategory.housing,
+      createdAt: DateTime.utc(2026),
+      updatedAt: DateTime.utc(2026, 2),
+    );
+    final added = LifeItem(
+      id: 'two',
+      name: '新增物品',
+      category: LifeCategory.travel,
+      createdAt: DateTime.utc(2026),
+      updatedAt: DateTime.utc(2026),
+    );
+
+    final merged = ItemTransferService.merge([original], [updated, added]);
+
+    expect(merged.map((item) => item.name), ['新名称', '新增物品']);
+  });
+
+  testWidgets('dashboard shows four life categories and opens item editor', (
+    tester,
+  ) async {
+    await tester.pumpWidget(LifeToolApp(repository: _MemoryItemRepository()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('生活总览'), findsOneWidget);
+    expect(find.text('衣'), findsWidgets);
+    expect(find.text('食品/药品'), findsWidgets);
+    expect(find.text('住'), findsWidgets);
+    expect(find.text('行'), findsWidgets);
+
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    expect(find.text('名称'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(find.text('分类信息'), findsOneWidget);
+  });
+}
