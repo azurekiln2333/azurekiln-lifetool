@@ -35,6 +35,54 @@ class AppLocalizations {
       _text('把重要物品收在一个地方', 'Keep the things that matter in one place');
   String get allItems => _text('全部物品', 'All items');
   String get addItem => _text('添加物品', 'Add item');
+  String get addHome => _text('添加住家', 'Add home');
+  String get addVehicle => _text('添加车辆', 'Add vehicle');
+  String get addPlant => _text('添加植物', 'Add plant');
+  String get addTask => _text('添加任务', 'Add task');
+  String get quickActions => _text('快捷操作', 'Quick actions');
+  String get homes => _text('住家', 'Homes');
+  String get vehicles => _text('车辆', 'Vehicles');
+  String get plants => _text('植物', 'Plants');
+  String get tasks => _text('任务', 'Tasks');
+  String get todayFocus => _text('今天要处理', 'Today\'s focus');
+  String get viewAll => _text('查看全部', 'View all');
+  String get noAssistantWork => _text('暂时没有待处理事项', 'Nothing needs attention');
+  String get noAssistantWorkDescription => _text('新增记录后，这里会显示维护、照料和到期任务。', 'Maintenance, care and due tasks will appear here.');
+  String get completeTask => _text('完成任务', 'Complete task');
+  String get waterPlant => _text('浇水', 'Water');
+  String get fertilizePlant => _text('施肥', 'Fertilize');
+  String get open => _text('打开', 'Open');
+  String get taskPageTitle => _text('共享任务', 'Shared tasks');
+  String get editTask => _text('编辑任务', 'Edit task');
+  String get noTasks => _text('还没有任务', 'No tasks yet');
+  String get noDueDate => _text('未设置日期', 'No due date');
+  String get taskTitle => _text('任务标题', 'Task title');
+  String get requiredTaskTitle => _text('请输入任务标题', 'Enter a task title');
+  String get taskDomain => _text('所属模块', 'Module');
+  String get taskDueDate => _text('截止日期', 'Due date');
+  String get taskRepeat => _text('重复规则', 'Repeat rule');
+  String get taskPriority => _text('优先级', 'Priority');
+  String get taskNotes => _text('任务备注', 'Task notes');
+  String get selectDate => _text('选择日期', 'Select date');
+  String domainLabel(String domain) => switch (domain) {
+    'home' => homes,
+    'vehicle' => vehicles,
+    'plant' => plants,
+    'item' => itemsTitle,
+    _ => _text('通用', 'General'),
+  };
+  String repeatLabel(String rule) => switch (rule) {
+    'daily:1' => _text('每天', 'Daily'),
+    'weekly:1' => _text('每周', 'Weekly'),
+    'monthly:1' => _text('每月', 'Monthly'),
+    'yearly:1' => _text('每年', 'Yearly'),
+    _ => _text('不重复', 'Does not repeat'),
+  };
+  String priorityLabel(int priority) => switch (priority) {
+    2 => _text('高', 'High'),
+    1 => _text('中', 'Medium'),
+    _ => _text('普通', 'Normal'),
+  };
   String get searchHint => _text('搜索物品名称、品牌或备注', 'Search name, brand or notes');
   String get clearSearch => _text('清除搜索', 'Clear search');
   String get emptyTitle => _text('还没有物品', 'No items yet');
@@ -128,6 +176,7 @@ class AppLocalizations {
   String get directoryUnavailable => _text('当前平台不可用', 'Unavailable on this platform');
   String get storedImageCount => _text('已保存图片', 'Stored images');
   String get remindersTitle => _text('提醒', 'Reminders');
+  String get legacyReminders => _text('物品提醒', 'Item reminders');
   String get reminderSubtitle =>
       _text('集中查看即将到期和保修到期的物品', 'Track upcoming expiry and warranty dates');
   String get noReminders => _text('当前没有需要提醒的物品', 'No reminders right now');

@@ -18,6 +18,8 @@ class SharedPreferencesItemRepository implements ItemRepository {
 
   static const storageKey = WorkspaceRepository.legacyItemsKey;
   final WorkspaceRepository _workspaceRepository;
+
+  WorkspaceRepository get workspaceRepository => _workspaceRepository;
   List<LifeItem> _memoryItems = [];
 
   bool get usingMemoryFallback =>

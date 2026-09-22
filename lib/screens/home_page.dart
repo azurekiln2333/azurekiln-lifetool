@@ -3,21 +3,34 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../data/item_repository.dart';
+import '../data/workspace_repository.dart';
 import '../l10n/app_localizations.dart';
 import '../models/life_item.dart';
+import '../models/life_workspace.dart';
 import '../services/image_asset_provider.dart';
 import '../services/image_asset_store.dart';
+import '../services/life_assistant_insights.dart';
 import '../services/item_insights.dart';
 import '../services/item_transfer_service.dart';
+import 'garden_page.dart';
+import 'home_records_page.dart';
 import 'item_detail_page.dart';
 import 'item_editor_page.dart';
 import 'reminder_page.dart';
 import 'settings_page.dart';
+import 'task_page.dart';
+import 'vehicle_list_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({required this.repository, this.onLocaleChanged, super.key});
+  const HomePage({
+    required this.repository,
+    this.workspaceRepository,
+    this.onLocaleChanged,
+    super.key,
+  });
 
   final ItemRepository repository;
+  final WorkspaceRepository? workspaceRepository;
   final ValueChanged<Locale>? onLocaleChanged;
 
   @override
@@ -26,6 +39,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   List<LifeItem> _items = [];
+  LifeWorkspace _workspace = LifeWorkspace();
   LifeCategory? _selectedCategory;
   String? _selectedLocation;
   ItemSortMode _sortMode = ItemSortMode.updated;
@@ -35,6 +49,12 @@ class _HomePageState extends State<HomePage> {
   bool _loading = true;
   int _currentIndex = 0;
   String? _loadError;
+  late final WorkspaceRepository _workspaceRepository =
+      widget.workspaceRepository ??
+      (widget.repository is SharedPreferencesItemRepository
+          ? (widget.repository as SharedPreferencesItemRepository)
+                .workspaceRepository
+          : WorkspaceRepository());
 
   @override
   void initState() {
@@ -47,6 +67,10 @@ class _HomePageState extends State<HomePage> {
       final items = await widget.repository.loadItems().timeout(
         const Duration(seconds: 5),
       );
+      var workspace = await _workspaceRepository.loadWorkspace();
+      if (!_sameItemIds(workspace.items, items)) {
+        workspace = workspace.copyWith(items: items);
+      }
       final migrated = <LifeItem>[];
       var didMigrate = false;
       for (final item in items) {
@@ -67,7 +91,13 @@ class _HomePageState extends State<HomePage> {
           migrated.add(item);
         }
       }
-      if (didMigrate) await widget.repository.saveItems(migrated);
+      if (didMigrate) {
+        await widget.repository.saveItems(migrated);
+        workspace = workspace.copyWith(items: migrated);
+      }
+      if (!identical(workspace.items, items) || didMigrate) {
+        await _workspaceRepository.saveWorkspace(workspace);
+      }
       if (!mounted) return;
       final usingFallback =
           widget.repository is SharedPreferencesItemRepository &&
@@ -75,6 +105,7 @@ class _HomePageState extends State<HomePage> {
               .usingMemoryFallback;
       setState(() {
         _items = migrated;
+        _workspace = workspace.copyWith(items: migrated);
         _loading = false;
         _loadError = usingFallback
             ? AppLocalizations.of(context).storageUnavailable
@@ -84,10 +115,19 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       setState(() {
         _items = [];
+        _workspace = LifeWorkspace();
         _loading = false;
         _loadError = AppLocalizations.of(context).storageUnavailable;
       });
     }
+  }
+
+  bool _sameItemIds(List<LifeItem> left, List<LifeItem> right) {
+    if (left.length != right.length) return false;
+    for (var index = 0; index < left.length; index++) {
+      if (left[index].id != right[index].id) return false;
+    }
+    return true;
   }
 
   List<LifeItem> get _filteredItems {
@@ -141,8 +181,12 @@ class _HomePageState extends State<HomePage> {
       next[index] = result;
     }
     await widget.repository.saveItems(next);
+    await _workspaceRepository.saveWorkspace(_workspace.copyWith(items: next));
     if (!mounted) return;
-    setState(() => _items = next);
+    setState(() {
+      _items = next;
+      _workspace = _workspace.copyWith(items: next);
+    });
     _showMessage(AppLocalizations.of(context).saved);
   }
 
@@ -154,8 +198,12 @@ class _HomePageState extends State<HomePage> {
     if (result.deleted) {
       final next = _items.where((entry) => entry.id != item.id).toList();
       await widget.repository.saveItems(next);
+      await _workspaceRepository.saveWorkspace(_workspace.copyWith(items: next));
       if (!mounted) return;
-      setState(() => _items = next);
+      setState(() {
+        _items = next;
+        _workspace = _workspace.copyWith(items: next);
+      });
       _showMessage(AppLocalizations.of(context).deleted);
     } else if (result.item != null) {
       await _replaceItem(result.item!);
@@ -167,8 +215,134 @@ class _HomePageState extends State<HomePage> {
         .map((entry) => entry.id == item.id ? item : entry)
         .toList();
     await widget.repository.saveItems(next);
+    await _workspaceRepository.saveWorkspace(_workspace.copyWith(items: next));
     if (!mounted) return;
-    setState(() => _items = next);
+    setState(() {
+      _items = next;
+      _workspace = _workspace.copyWith(items: next);
+    });
+  }
+
+  Future<void> _saveWorkspace(LifeWorkspace workspace) async {
+    await _workspaceRepository.saveWorkspace(workspace);
+    if (!mounted) return;
+    setState(() => _workspace = workspace);
+  }
+
+  Future<void> _openDomain(String domain) async {
+    switch (domain) {
+      case 'home':
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => HomeRecordsPage(repository: _workspaceRepository),
+          ),
+        );
+      case 'vehicle':
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+              builder: (_) => VehicleListPage(
+                vehicles: _workspace.vehicles,
+                repository: _workspaceRepository,
+                onChanged: (vehicles) => _saveWorkspace(
+                _workspace.copyWith(vehicles: vehicles),
+              ),
+            ),
+          ),
+        );
+      case 'plant':
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => GardenPage(repository: _workspaceRepository),
+          ),
+        );
+      case 'task':
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => TaskPage(repository: _workspaceRepository),
+          ),
+        );
+    }
+    await _loadItems();
+  }
+
+  Future<void> _handleAssistantAction(AssistantCard card) async {
+    if (card.kind == AssistantCardKind.task && card.action == 'open') {
+      final task = _workspace.tasks.where((task) => task.id == card.recordId).firstOrNull;
+      await _openDomain(task?.domain ?? 'task');
+      return;
+    }
+    if (card.kind == AssistantCardKind.task && card.recordId != null) {
+      final index = _workspace.tasks.indexWhere(
+        (task) => task.id == card.recordId,
+      );
+      if (index != -1) {
+        final task = _workspace.tasks[index];
+        final repeat = RepeatRule.parse(task.repeatRule);
+        final nextDue = task.dueDate == null || repeat == RepeatRule.none
+            ? task.dueDate
+            : repeat.advance(task.dueDate!);
+        final updated = LifeTask(
+          id: task.id,
+          title: task.title,
+          domain: task.domain,
+          linkedId: task.linkedId,
+          dueDate: nextDue,
+          repeatRule: task.repeatRule,
+          priority: task.priority,
+          completed: repeat == RepeatRule.none,
+          notes: task.notes,
+          imagePaths: task.imagePaths,
+          createdAt: task.createdAt,
+        );
+        final tasks = [..._workspace.tasks]..[index] = updated;
+        await _saveWorkspace(_workspace.copyWith(tasks: tasks));
+        return;
+      }
+    }
+    if (card.kind == AssistantCardKind.plantWater ||
+        card.kind == AssistantCardKind.plantFertilize) {
+      final index = _workspace.plants.indexWhere(
+        (plant) => plant.id == card.linkedId,
+      );
+      if (index != -1) {
+        final plant = _workspace.plants[index];
+        final now = DateTime.now();
+        final kind = card.kind == AssistantCardKind.plantWater
+            ? 'water'
+            : 'fertilize';
+        final updated = PlantRecord(
+          id: plant.id,
+          name: plant.name,
+          species: plant.species,
+          location: plant.location,
+          light: plant.light,
+          wateringIntervalDays: plant.wateringIntervalDays,
+          lastWatered: kind == 'water' ? now : plant.lastWatered,
+          fertilizingIntervalDays: plant.fertilizingIntervalDays,
+          lastFertilized: kind == 'fertilize' ? now : plant.lastFertilized,
+          plantedDate: plant.plantedDate,
+          harvestDate: plant.harvestDate,
+          healthNotes: plant.healthNotes,
+          imagePaths: plant.imagePaths,
+          careHistory: [
+            ...plant.careHistory,
+            PlantCareEvent(id: '$kind-${now.microsecondsSinceEpoch}', plantId: plant.id, kind: kind, date: now),
+          ],
+          harvestHistory: plant.harvestHistory,
+          createdAt: plant.createdAt,
+        );
+        final plants = [..._workspace.plants]..[index] = updated;
+        await _saveWorkspace(_workspace.copyWith(plants: plants));
+        return;
+      }
+    }
+    await _openDomain(
+      switch (card.kind) {
+        AssistantCardKind.vehicleService || AssistantCardKind.vehicleDocument => 'vehicle',
+        AssistantCardKind.homeMaintenance => 'home',
+        _ => 'task',
+      },
+    );
   }
 
   Future<void> _exportItems() async {
@@ -292,13 +466,21 @@ class _HomePageState extends State<HomePage> {
   Widget _buildCurrentTab(BuildContext context) => switch (_currentIndex) {
     0 => _buildOverviewTab(context),
     1 => _buildItemsTab(context),
-    2 => ReminderPage(items: _items, onOpenItem: _openDetail),
+    2 => ReminderPage(
+      items: _items,
+      workspace: _workspace,
+      repository: _workspaceRepository,
+      onOpenItem: _openDetail,
+      onOpenDomain: _openDomain,
+      onAssistantAction: _handleAssistantAction,
+    ),
     _ => _buildSettingsTab(context),
   };
 
   Widget _buildOverviewTab(BuildContext context) {
     final text = AppLocalizations.of(context);
     final recentItems = _items.take(3).toList();
+    final assistantCards = LifeAssistantInsights.cards(_workspace, limit: 6);
     return RefreshIndicator(
       onRefresh: _loadItems,
       child: ListView(
@@ -310,6 +492,12 @@ class _HomePageState extends State<HomePage> {
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: 20),
+          _buildQuickActions(context),
+          const SizedBox(height: 20),
+          _buildDomainSummary(context),
+          const SizedBox(height: 24),
+          _buildAssistantCards(context, assistantCards),
+          const SizedBox(height: 24),
           _buildCategoryGrid(context),
           const SizedBox(height: 20),
           _buildOverviewMetrics(context),
@@ -343,6 +531,153 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  Widget _buildQuickActions(BuildContext context) {
+    final text = AppLocalizations.of(context);
+    final actions = [
+      (text.addItem, Icons.inventory_2_outlined, _openEditor),
+      (text.addHome, Icons.home_work_outlined, () => _openDomain('home')),
+      (text.addVehicle, Icons.directions_car_outlined, () => _openDomain('vehicle')),
+      (text.addPlant, Icons.local_florist_outlined, () => _openDomain('plant')),
+      (text.addTask, Icons.task_alt_outlined, () => _openDomain('task')),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(text.quickActions, style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: actions
+              .map(
+                (action) => ActionChip(
+                  avatar: Icon(action.$2, size: 18),
+                  label: Text(action.$1),
+                  onPressed: action.$3,
+                ),
+              )
+              .toList(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDomainSummary(BuildContext context) {
+    final text = AppLocalizations.of(context);
+    final summaries = [
+      (text.itemsTitle, _workspace.items.length, Icons.inventory_2_outlined),
+      (text.homes, _workspace.homes.length, Icons.home_work_outlined),
+      (text.vehicles, _workspace.vehicles.length, Icons.directions_car_outlined),
+      (text.plants, _workspace.plants.length, Icons.local_florist_outlined),
+      (text.tasks, _workspace.tasks.where((task) => !task.completed).length, Icons.task_alt_outlined),
+    ];
+    return SizedBox(
+      height: 110,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: summaries.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final summary = summaries[index];
+          return SizedBox(
+            width: 126,
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Icon(summary.$3, size: 20),
+                    Text(summary.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text('${summary.$2}', style: Theme.of(context).textTheme.titleLarge),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildAssistantCards(
+    BuildContext context,
+    List<AssistantCard> cards,
+  ) {
+    final text = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(text.todayFocus, style: Theme.of(context).textTheme.titleLarge),
+            TextButton(
+              onPressed: () => setState(() => _currentIndex = 2),
+              child: Text(text.viewAll),
+            ),
+          ],
+        ),
+        if (cards.isEmpty)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.check_circle_outline),
+              title: Text(text.noAssistantWork),
+              subtitle: Text(text.noAssistantWorkDescription),
+            ),
+          )
+        else
+          ...cards.map(
+            (card) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: Icon(_assistantIcon(card.kind)),
+                title: Text(card.title),
+                subtitle: Text(_assistantSubtitle(text, card)),
+                trailing: IconButton(
+                  tooltip: _assistantActionLabel(text, card),
+                  onPressed: () => _handleAssistantAction(card),
+                  icon: Icon(_assistantActionIcon(card)),
+                ),
+                onTap: () => _handleAssistantAction(card.copyWithAction('open')),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  IconData _assistantIcon(AssistantCardKind kind) => switch (kind) {
+    AssistantCardKind.task => Icons.task_alt_outlined,
+    AssistantCardKind.vehicleService => Icons.build_circle_outlined,
+    AssistantCardKind.vehicleDocument => Icons.badge_outlined,
+    AssistantCardKind.homeMaintenance => Icons.home_repair_service_outlined,
+    AssistantCardKind.plantWater => Icons.water_drop_outlined,
+    AssistantCardKind.plantFertilize => Icons.grass_outlined,
+  };
+
+  IconData _assistantActionIcon(AssistantCard card) => switch (card.action) {
+    'complete' => Icons.check,
+    'water' => Icons.water_drop_outlined,
+    'fertilize' => Icons.grass_outlined,
+    _ => Icons.open_in_new_outlined,
+  };
+
+  String _assistantActionLabel(AppLocalizations text, AssistantCard card) =>
+      switch (card.action) {
+        'complete' => text.completeTask,
+        'water' => text.waterPlant,
+        'fertilize' => text.fertilizePlant,
+        _ => text.open,
+      };
+
+  String _assistantSubtitle(AppLocalizations text, AssistantCard card) =>
+      '${_assistantActionLabel(text, card)} · ${_formatDate(card.dueDate)}';
+
+  String _formatDate(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
   Widget _buildItemsTab(BuildContext context) {
     final text = AppLocalizations.of(context);

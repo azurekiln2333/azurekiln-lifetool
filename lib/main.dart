@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/item_repository.dart';
+import 'data/workspace_repository.dart';
 import 'l10n/app_localizations.dart';
 import 'screens/home_page.dart';
 
@@ -25,9 +26,10 @@ const _systemUiOverlayStyle = SystemUiOverlayStyle(
 );
 
 class LifeToolApp extends StatefulWidget {
-  const LifeToolApp({super.key, this.repository});
+  const LifeToolApp({super.key, this.repository, this.workspaceRepository});
 
   final ItemRepository? repository;
+  final WorkspaceRepository? workspaceRepository;
 
   @override
   State<LifeToolApp> createState() => _LifeToolAppState();
@@ -35,6 +37,13 @@ class LifeToolApp extends StatefulWidget {
 
 class _LifeToolAppState extends State<LifeToolApp> {
   Locale _locale = const Locale('zh', 'CN');
+  late final WorkspaceRepository _workspaceRepository =
+      widget.workspaceRepository ?? WorkspaceRepository();
+  late final ItemRepository _repository =
+      widget.repository ??
+      SharedPreferencesItemRepository(
+        workspaceRepository: _workspaceRepository,
+      );
 
   @override
   void initState() {
@@ -121,7 +130,8 @@ class _LifeToolAppState extends State<LifeToolApp> {
         ),
       ),
       home: HomePage(
-        repository: widget.repository ?? SharedPreferencesItemRepository(),
+        repository: _repository,
+        workspaceRepository: _workspaceRepository,
         onLocaleChanged: _changeLocale,
       ),
     );
