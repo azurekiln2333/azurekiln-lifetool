@@ -18,7 +18,9 @@
   "commit": null,
   "pr_url": null,
   "subtasks": [],
-  "children": [],
+  "children": [
+    "09-22-life-assistant-domain-modules"
+  ],
   "parent": null,
   "relatedFiles": [],
   "notes": "",

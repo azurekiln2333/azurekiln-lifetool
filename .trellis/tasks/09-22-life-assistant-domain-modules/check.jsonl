@@ -1,0 +1,4 @@
+{"file":".trellis/spec/frontend/index.md","reason":"Frontend package and quality-check entry point."}
+{"file":".trellis/spec/frontend/local-backup-contract.md","reason":"Archive/resource/picker contract to verify across layers."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Cross-layer review checklist for persistence and dashboard projections."}
+{"file":".trellis/tasks/09-22-life-assistant-domain-modules/research.md","reason":"Market requirements used to check functional completeness."}
