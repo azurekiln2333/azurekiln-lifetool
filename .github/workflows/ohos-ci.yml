@@ -1,0 +1,99 @@
+name: OHOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ohos-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  OHOS_TOOLS_VERSION: '26.0.0.821'
+  OHOS_API_LEVEL: '26'
+  OHOS_FLUTTER_VERSION: '3.41.10-ohos-1.0.1'
+  OHOS_FLUTTER_COMMIT: adaf911c35c9136a7d18fc424d714c9ec7724e60
+  OHOS_NODE_VERSION: '24.14.1'
+
+defaults:
+  run:
+    shell: bash
+    working-directory: app
+
+jobs:
+  packages:
+    name: Build unsigned ARM64 HAP and APP
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Require GitHub-hosted execution
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          test "${GITHUB_ACTIONS:-}" = true
+          test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+          test -n "${GITHUB_RUN_ID:-}"
+          test -n "${GITHUB_SHA:-}"
+
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: app
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Install the HarmonyOS tools prerequisite
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libgl1-mesa-dev
+
+      - name: Cache the pinned HarmonyOS tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/ohos-sdk
+          key: ohos-tools-${{ runner.os }}-${{ runner.arch }}-${{ env.OHOS_TOOLS_VERSION }}
+
+      # The pinned composite action verifies the ErBWs/ohos-sdk release checksum.
+      - name: Set up the pinned HarmonyOS command-line tools
+        uses: azurekiln2333/qflistudio-next/.github/actions/setup-ohos@6dc208f4e6dbfb3e20590514e039aae6197ef7b5
+        with:
+          version: ${{ env.OHOS_TOOLS_VERSION }}
+
+      - name: Select the pinned Node runtime
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.OHOS_NODE_VERSION }}
+
+      - name: Build and inspect the unsigned package pair
+        run: python tool/ci/ohos-build.py
+
+      - name: Show Hvigor diagnostics after failure
+        if: failure()
+        run: |
+          for log in ohos/.hvigor/outputs/build-logs/*.log; do
+            if [ -f "$log" ]; then
+              echo "::group::$log"
+              tail -n 200 "$log"
+              echo '::endgroup::'
+            fi
+          done
+
+      - name: Keep the HAP and APP together on GitHub
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lifetool-ohos-${{ github.sha }}
+          path: app/dist/ohos/*
+          if-no-files-found: error
+          retention-days: 14
