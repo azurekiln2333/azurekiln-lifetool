@@ -1,27 +1,24 @@
-# 生活工具
+# LifeTool
 
-一个本地优先的 Flutter 生活物品管理应用，围绕“衣、食、住、行”统一管理现实中的物品。
+A local-first Flutter app for organizing everyday belongings across clothing,
+food, home and travel.
 
-## 当前功能
+[简体中文](docs/README.zh-CN.md)
 
-- Material 3 风格的衣食住行总览
-- 物品新增、编辑、详情和删除
-- 名称搜索与四个板块筛选
-- 图片导入、预览、更换和移除
-- 通用信息：数量、单位、品牌、购买地点、购买日期和备注
-- 分类信息：衣物、食品/药品、住房物品和出行物品
-- 药品生产日期、有效期、规格、用法用量、禁忌和使用说明
-- 本地持久化，应用重启后数据保留
-- 带图片的 JSON 备份导入与导出
-- 简体中文界面和 Material 3 主题
+## Features
 
-## 开发命令
+- Material 3 overview of the four categories
+- Add, edit, view and delete items
+- Search by name and filter by category
+- Import, preview, replace and remove item images
+- Record quantity, unit, brand, purchase location, purchase date and notes
+- Category-specific details for clothing, food, medicine, home and travel items
+- Medicine manufacturing dates, shelf life, specifications, dosage,
+  contraindications and instructions
+- Local persistence across app restarts
+- Import and export JSON item backups with embedded images
+- Simplified Chinese interface and Material 3 theme
 
-```bash
-flutter pub get
-flutter analyze
-flutter test
-flutter build web --no-pub
-```
-
-第一版数据仅保存在当前设备，不包含账号、云同步或后端服务。JSON 备份文件会内嵌图片数据，重复导入时按物品 ID 更新已有记录。
+Data stays on the current device. Accounts, cloud synchronization and a backend
+service are not included. Importing an item backup again updates records with
+matching item IDs.
