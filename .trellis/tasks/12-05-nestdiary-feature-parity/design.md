@@ -8,7 +8,8 @@ is planning-only in the old checkout. The new coordinator owns implementation.
 
 ## Source of truth and boundaries
 
-Read the detailed feature audit in the sibling migration task. Preserve both
+Read the detailed feature audit in the archived migration task at
+`../archive/2026-12/12-05-github-workspace-migration/research/legacy-feature-audit.md`. Preserve both
 NestDiary source directories. Use the copied application's implementation as
 reference, and inspect the original directory's unique 123pan/OSS utilities
 separately. Extract behavior and schemas; never copy embedded credentials.
@@ -20,8 +21,9 @@ Do not silently reinterpret NestDiary legacy exports as LifeTool item backups.
 
 ## Work sequence
 
-1. Complete L01 inventory/fixtures and L02 full workspace backup wiring.
-2. Introduce L03 legacy migration adapters with validation and recovery behavior.
+1. Complete L01 inventory/fixtures and L02 legacy schema/photo adapters with
+   validation and recovery behavior.
+2. Complete L03 full workspace backup/restore UI wiring.
 3. Scope the domain gaps L04-L11 as independently reviewable child tasks.
 4. Keep dormant/unfinished legacy flows explicit and implement only after their
    expected user behavior is specified from source evidence.

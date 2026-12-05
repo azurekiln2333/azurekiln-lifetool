@@ -11,7 +11,7 @@ Implement the audited NestDiary functionality and data compatibility gaps in the
   after the directory migration is completed.
 - Work only in E:/MyNewProjects/AppProjects/azurekiln-lifetool after the migration
   coordinator hands over a verified clean main revision.
-- Treat ../12-05-github-workspace-migration/research/legacy-feature-audit.md as
+- Treat ../archive/2026-12/12-05-github-workspace-migration/research/legacy-feature-audit.md as
   the evidence index. It records 43 client capabilities (3 complete, 14 partial,
   26 missing), 9 backup/data compatibility checks, and 11 cloud/OSS checks.
 - Preserve existing Flutter UI and behavior except where a specific audited
