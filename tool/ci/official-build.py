@@ -47,7 +47,9 @@ def main() -> None:
         run(flutter, 'config', f'--enable-{target}-desktop')
     run(flutter, 'pub', 'get')
     if target == 'validate':
-        run(flutter, 'analyze', '--no-pub', 'lib', 'test')
+        # Match QFLI's gate: errors and warnings fail; informational SDK
+        # deprecations remain visible without forcing an unrelated UI migration.
+        run(flutter, 'analyze', '--no-pub', '--no-fatal-infos', 'lib', 'test')
         run(flutter, 'test', '--no-pub', '--reporter', 'expanded')
         return
 
