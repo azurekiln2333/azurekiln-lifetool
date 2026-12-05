@@ -62,6 +62,10 @@ verified. After credentials and exact source artifacts are ready, initial
 acceptance uses `sign-release.yml` with `repos=lifetool`, `branch=main`, the
 source SemVer without build metadata, and `publish=none`.
 
+The central registration covers Android and HarmonyOS. It does not provide Apple
+or Windows production signing. Those platform packages retain the public CI
+signing status described above.
+
 ## Legacy functionality
 
 The migration task research contains the NestDiary feature comparison. Existing
