@@ -71,3 +71,4 @@ app.*.map.json
 /.codex/logs/
 /.pi/sessions/
 /.pi/cache/
+/dist/
