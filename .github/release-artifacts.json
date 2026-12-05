@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "branch": "main",
+  "android": {
+    "workflow": "cloud-ci.yml",
+    "artifact": "lifetool-android-*",
+    "files": ["LifeTool-*-android-*-debug-signed.apk"],
+    "applicationId": "com.example.lifetool"
+  },
+  "ohos": {
+    "workflow": "ohos-ci.yml",
+    "artifact": "lifetool-ohos-*",
+    "hap": ["LifeTool-*-ohos-arm64-unsigned.hap"],
+    "app": ["LifeTool-*-ohos-arm64-unsigned.app"],
+    "bundleName": "com.example.lifetool"
+  }
+}
