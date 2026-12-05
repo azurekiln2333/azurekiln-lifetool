@@ -35,11 +35,7 @@ class AppLocalizations {
       _text('把重要物品收在一个地方', 'Keep the things that matter in one place');
   String get allItems => _text('全部物品', 'All items');
   String get addItem => _text('添加物品', 'Add item');
-  String get addHome => _text('添加住家', 'Add home');
-  String get addVehicle => _text('添加车辆', 'Add vehicle');
-  String get addPlant => _text('添加植物', 'Add plant');
   String get addTask => _text('添加任务', 'Add task');
-  String get quickActions => _text('快捷操作', 'Quick actions');
   String get homes => _text('住家', 'Homes');
   String get vehicles => _text('车辆', 'Vehicles');
   String get plants => _text('植物', 'Plants');
@@ -91,6 +87,16 @@ class AppLocalizations {
   String get noSearchResult => _text('没有找到匹配的物品', 'No matching items');
   String get commonInformation => _text('基础信息', 'Basic information');
   String get categoryInformation => _text('分类信息', 'Category information');
+  String get batchAdd => _text('批量添加', 'Add in bulk');
+  String get noImagesSelected => _text('还没有选择图片', 'No images selected');
+  String get unnamedItem => _text('未命名物品', 'Unnamed item');
+  String get batchSaveFailed =>
+      _text('批量保存失败，请重试', 'Batch save failed. Try again.');
+  String selectedImageCount(int count) =>
+      _text('已选 $count 张图片', '$count images selected');
+  String addItems(int count) => _text('添加 $count 件物品', 'Add $count items');
+  String batchItemsSaved(int count) =>
+      _text('已添加 $count 件物品', 'Added $count items');
   String get name => _text('名称', 'Name');
   String get category => _text('板块', 'Category');
   String get quantity => _text('数量', 'Quantity');

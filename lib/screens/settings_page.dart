@@ -293,7 +293,9 @@ class ArchiveSettingsPage extends StatelessWidget {
                   margin: const EdgeInsets.only(bottom: 10),
                   child: ListTile(
                     leading: const Icon(Icons.inventory_2_outlined),
-                    title: Text(item.name),
+                    title: Text(
+                      item.name.trim().isEmpty ? text.unnamedItem : item.name,
+                    ),
                     subtitle: Text(item.location.isEmpty ? text.archived : item.location),
                     trailing: IconButton(
                       tooltip: text.restore,

@@ -160,7 +160,7 @@ void main() {
     );
   });
 
-  testWidgets('dashboard shows four life categories and opens item editor', (
+  testWidgets('dashboard shows life categories and opens item list from summary', (
     tester,
   ) async {
     await tester.pumpWidget(LifeToolApp(repository: _MemoryItemRepository()));
@@ -172,13 +172,17 @@ void main() {
     expect(find.text('住'), findsWidgets);
     expect(find.text('行'), findsWidgets);
     expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('快捷操作'), findsNothing);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    await tester.tap(find.text('物品').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
 
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
     expect(find.text('名称'), findsOneWidget);
-    await tester.drag(find.byType(ListView).last, const Offset(0, -1000));
-    await tester.pumpAndSettle();
-    expect(find.text('分类信息'), findsOneWidget);
   });
 
   testWidgets(

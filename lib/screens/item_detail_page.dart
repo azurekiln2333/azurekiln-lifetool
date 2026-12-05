@@ -78,7 +78,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     final instructionPaths = item.detailImagePaths['instructions'] ?? const <String>[];
     return Scaffold(
       appBar: AppBar(
-        title: Text(item.name),
+        title: Text(item.name.trim().isEmpty ? text.unnamedItem : item.name),
         actions: [
           IconButton(
             tooltip: text.edit,
