@@ -30,7 +30,7 @@ class ImagePickerService {
   }
 
   static Future<List<PickedImage>> pickImages() async {
-    if (defaultTargetPlatform == TargetPlatform.ohos) {
+    if (defaultTargetPlatform.name == 'ohos') {
       final result = await _ohosChannel.invokeMethod<List<dynamic>>(
         'pickImages',
       );
@@ -65,7 +65,7 @@ class ImagePickerService {
   }
 
   static Future<PickedDocument?> pickBackup() async {
-    if (defaultTargetPlatform == TargetPlatform.ohos) {
+    if (defaultTargetPlatform.name == 'ohos') {
       final result = await _ohosChannel.invokeMethod<Map<dynamic, dynamic>>(
         'pickBackup',
       );
@@ -90,7 +90,7 @@ class ImagePickerService {
   }
 
   static Future<bool> saveBackup(Uint8List bytes, String fileName) async {
-    if (defaultTargetPlatform == TargetPlatform.ohos) {
+    if (defaultTargetPlatform.name == 'ohos') {
       await _ohosChannel.invokeMethod<void>('saveBackup', {
         'bytes': bytes,
         'name': fileName,

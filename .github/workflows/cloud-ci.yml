@@ -1,0 +1,167 @@
+name: Cloud CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.0'
+  FLUTTER_COMMIT: ab2912035e160d9cad6306df307576da6128ebdb
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  CI: 'true'
+
+defaults:
+  run:
+    shell: bash
+    working-directory: app
+
+jobs:
+  cloud-guard:
+    name: Require GitHub-hosted execution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the runner boundary
+        working-directory: ${{ github.workspace }}
+        run: |
+          test "${GITHUB_ACTIONS:-}" = true
+          test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+          test -n "${GITHUB_RUN_ID:-}"
+          test -n "${GITHUB_SHA:-}"
+
+  validate:
+    name: Analyze and test
+    needs: cloud-guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: app
+          persist-credentials: false
+      - name: Check out the pinned Flutter SDK
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: flutter/flutter
+          # Keep the release tag for Flutter's version detection. The helper
+          # verifies its exact commit before invoking any Flutter command.
+          ref: ${{ env.FLUTTER_VERSION }}
+          path: flutter
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Enable the pinned Flutter SDK
+        run: echo "$GITHUB_WORKSPACE/flutter/bin" >> "$GITHUB_PATH"
+      - name: Analyze and run the complete test suite
+        run: python tool/ci/official-build.py validate
+
+  packages:
+    name: Package ${{ matrix.target }}
+    needs: cloud-guard
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: android
+            runner: ubuntu-24.04
+          - target: linux
+            runner: ubuntu-24.04
+          - target: windows
+            runner: windows-2025
+          - target: macos
+            runner: macos-15
+          - target: ios
+            runner: macos-15
+          - target: web
+            runner: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: app
+          persist-credentials: false
+      - name: Check out the pinned Flutter SDK
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: flutter/flutter
+          ref: ${{ env.FLUTTER_VERSION }}
+          path: flutter
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Set up Java for Android
+        if: matrix.target == 'android'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Linux build prerequisites
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+      - name: Enable the pinned Flutter SDK
+        run: echo "$GITHUB_WORKSPACE/flutter/bin" >> "$GITHUB_PATH"
+      - name: Build and inspect the package
+        run: python tool/ci/official-build.py "${{ matrix.target }}"
+      - name: Keep packages and provenance on GitHub
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lifetool-${{ matrix.target }}-${{ github.sha }}
+          path: app/dist/${{ matrix.target }}/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish tagged packages
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [validate, packages]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified official-platform packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lifetool-*
+          path: release
+          merge-multiple: true
+      - name: Publish release assets
+        working-directory: ${{ github.workspace }}/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum --check SHA256SUMS-*.txt
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          Official-platform LifeTool packages built on GitHub-hosted runners.
+
+          Android uses a temporary debug certificate. Windows and Linux are unsigned.
+          macOS is ad-hoc signed and is not notarized. iOS requires Apple signing
+          and provisioning before device installation. Web is a static bundle.
+          Production signing is managed separately by the private release service.
+          Every package includes source provenance and a SHA256 checksum.
+          EOF
+          gh release create "$RELEASE_TAG" --verify-tag \
+            --title "LifeTool $RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md" ./*

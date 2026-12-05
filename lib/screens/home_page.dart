@@ -169,16 +169,22 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _openEditor([LifeItem? item]) async {
-    final result = await Navigator.of(context).push<LifeItem>(
-      MaterialPageRoute(builder: (_) => ItemEditorPage(item: item)),
+    final result = await Navigator.of(context).push<Object>(
+      MaterialPageRoute<Object>(builder: (_) => ItemEditorPage(item: item)),
     );
     if (result == null) return;
     final next = [..._items];
-    final index = next.indexWhere((entry) => entry.id == result.id);
-    if (index == -1) {
-      next.insert(0, result);
+    if (result is LifeItem) {
+      final index = next.indexWhere((entry) => entry.id == result.id);
+      if (index == -1) {
+        next.insert(0, result);
+      } else {
+        next[index] = result;
+      }
+    } else if (result is List<LifeItem>) {
+      next.insertAll(0, result);
     } else {
-      next[index] = result;
+      return;
     }
     await widget.repository.saveItems(next);
     await _workspaceRepository.saveWorkspace(_workspace.copyWith(items: next));
@@ -187,7 +193,12 @@ class _HomePageState extends State<HomePage> {
       _items = next;
       _workspace = _workspace.copyWith(items: next);
     });
-    _showMessage(AppLocalizations.of(context).saved);
+    final text = AppLocalizations.of(context);
+    _showMessage(
+      result is List<LifeItem>
+          ? text.batchItemsSaved(result.length)
+          : text.saved,
+    );
   }
 
   Future<void> _openDetail(LifeItem item) async {
@@ -424,13 +435,13 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         title: Text(title),
       ),
-      floatingActionButton: _currentIndex >= 2
-          ? null
-          : FloatingActionButton.extended(
+      floatingActionButton: _currentIndex == 1
+          ? FloatingActionButton.extended(
               onPressed: _openEditor,
               icon: const Icon(Icons.add),
               label: Text(text.addItem),
-            ),
+            )
+          : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _buildCurrentTab(context),
@@ -492,8 +503,6 @@ class _HomePageState extends State<HomePage> {
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: 20),
-          _buildQuickActions(context),
-          const SizedBox(height: 20),
           _buildDomainSummary(context),
           const SizedBox(height: 24),
           _buildAssistantCards(context, assistantCards),
@@ -532,45 +541,14 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildQuickActions(BuildContext context) {
-    final text = AppLocalizations.of(context);
-    final actions = [
-      (text.addItem, Icons.inventory_2_outlined, _openEditor),
-      (text.addHome, Icons.home_work_outlined, () => _openDomain('home')),
-      (text.addVehicle, Icons.directions_car_outlined, () => _openDomain('vehicle')),
-      (text.addPlant, Icons.local_florist_outlined, () => _openDomain('plant')),
-      (text.addTask, Icons.task_alt_outlined, () => _openDomain('task')),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(text.quickActions, style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: actions
-              .map(
-                (action) => ActionChip(
-                  avatar: Icon(action.$2, size: 18),
-                  label: Text(action.$1),
-                  onPressed: action.$3,
-                ),
-              )
-              .toList(),
-        ),
-      ],
-    );
-  }
-
   Widget _buildDomainSummary(BuildContext context) {
     final text = AppLocalizations.of(context);
     final summaries = [
-      (text.itemsTitle, _workspace.items.length, Icons.inventory_2_outlined),
-      (text.homes, _workspace.homes.length, Icons.home_work_outlined),
-      (text.vehicles, _workspace.vehicles.length, Icons.directions_car_outlined),
-      (text.plants, _workspace.plants.length, Icons.local_florist_outlined),
-      (text.tasks, _workspace.tasks.where((task) => !task.completed).length, Icons.task_alt_outlined),
+      (text.itemsTitle, _workspace.items.length, Icons.inventory_2_outlined, 'items'),
+      (text.homes, _workspace.homes.length, Icons.home_work_outlined, 'home'),
+      (text.vehicles, _workspace.vehicles.length, Icons.directions_car_outlined, 'vehicle'),
+      (text.plants, _workspace.plants.length, Icons.local_florist_outlined, 'plant'),
+      (text.tasks, _workspace.tasks.where((task) => !task.completed).length, Icons.task_alt_outlined, 'task'),
     ];
     return SizedBox(
       height: 110,
@@ -583,16 +561,20 @@ class _HomePageState extends State<HomePage> {
           return SizedBox(
             width: 126,
             child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Icon(summary.$3, size: 20),
-                    Text(summary.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text('${summary.$2}', style: Theme.of(context).textTheme.titleLarge),
-                  ],
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _openSummary(summary.$4),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Icon(summary.$3, size: 20),
+                      Text(summary.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text('${summary.$2}', style: Theme.of(context).textTheme.titleLarge),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -600,6 +582,15 @@ class _HomePageState extends State<HomePage> {
         },
       ),
     );
+  }
+
+  Future<void> _openSummary(String destination) async {
+    if (destination == 'items') {
+      if (!mounted) return;
+      setState(() => _currentIndex = 1);
+      return;
+    }
+    await _openDomain(destination);
   }
 
   Widget _buildAssistantCards(
@@ -878,7 +869,11 @@ class _HomePageState extends State<HomePage> {
                     ? Icons.event_busy_outlined
                     : Icons.build_circle_outlined,
               ),
-              title: Text(reminder.item.name),
+              title: Text(
+                reminder.item.name.trim().isEmpty
+                    ? text.unnamedItem
+                    : reminder.item.name,
+              ),
               subtitle: Text(
                 reminder.kind == ReminderKind.expiry
                     ? text.expiryReminder
@@ -1001,6 +996,14 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildItemCard(BuildContext context, LifeItem item) {
     final text = AppLocalizations.of(context);
+    final secondaryLabel = item.brand.isNotEmpty
+        ? item.brand
+        : item.imagePaths.isEmpty && item.imageBase64.isEmpty
+        ? text.noImage
+        : '';
+    final subtitle = secondaryLabel.isEmpty
+        ? text.categoryLabel(item.category)
+        : '${text.categoryLabel(item.category)}  $secondaryLabel';
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
@@ -1016,14 +1019,14 @@ class _HomePageState extends State<HomePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.name,
+                      item.name.trim().isEmpty ? text.unnamedItem : item.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${text.categoryLabel(item.category)}  ${item.brand.isEmpty ? text.noImage : item.brand}',
+                      subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

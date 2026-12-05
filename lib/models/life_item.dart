@@ -131,9 +131,9 @@ class LifeItem {
   }
 
   factory LifeItem.fromJson(Map<String, dynamic> json) {
-    String requiredString(String key) {
+    String requiredString(String key, {bool allowEmpty = false}) {
       final value = json[key];
-      if (value is! String || value.trim().isEmpty) {
+      if (value is! String || (!allowEmpty && value.trim().isEmpty)) {
         throw FormatException('Invalid item field: $key');
       }
       return value;
@@ -220,7 +220,7 @@ class LifeItem {
 
     return LifeItem(
       id: requiredString('id'),
-      name: requiredString('name'),
+      name: requiredString('name', allowEmpty: true),
       category: LifeCategoryKey.fromKey(requiredString('category')),
       quantity: optionalString('quantity'),
       unit: optionalString('unit'),

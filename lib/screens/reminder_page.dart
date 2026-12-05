@@ -97,7 +97,11 @@ class ReminderPage extends StatelessWidget {
                         : Icons.build_circle_outlined,
                   ),
                 ),
-                title: Text(reminder.item.name),
+                title: Text(
+                  reminder.item.name.trim().isEmpty
+                      ? text.unnamedItem
+                      : reminder.item.name,
+                ),
                 subtitle: Text(
                   '${reminder.kind == ReminderKind.expiry ? text.expiryReminder : text.warrantyReminder}  ${_date(reminder.date)}',
                 ),

@@ -7,6 +7,7 @@ import '../models/life_item.dart';
 import '../services/image_asset_provider.dart';
 import '../services/image_asset_store.dart';
 import '../services/image_picker_service.dart';
+import 'item_bulk_add_page.dart';
 
 class ItemEditorPage extends StatefulWidget {
   const ItemEditorPage({this.item, super.key});
@@ -282,6 +283,15 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
   String _formatDate(DateTime date) =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
+  Future<void> _openBulkAdd() async {
+    final items = await Navigator.of(context).push<List<LifeItem>>(
+      MaterialPageRoute(builder: (_) => const ItemBulkAddPage()),
+    );
+    if (items != null && mounted) {
+      Navigator.of(context).pop<List<LifeItem>>(items);
+    }
+  }
+
   void _save() {
     if (!_formKey.currentState!.validate()) return;
     final now = DateTime.now();
@@ -344,7 +354,17 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
     final text = AppLocalizations.of(context);
     final isEditing = widget.item != null;
     return Scaffold(
-      appBar: AppBar(title: Text(isEditing ? text.edit : text.addItem)),
+      appBar: AppBar(
+        title: Text(isEditing ? text.edit : text.addItem),
+        actions: [
+          if (!isEditing)
+            IconButton(
+              tooltip: text.batchAdd,
+              onPressed: _openBulkAdd,
+              icon: const Icon(Icons.library_add_outlined),
+            ),
+        ],
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -364,9 +384,11 @@ class _ItemEditorPageState extends State<ItemEditorPage> {
                 labelText: text.name,
                 prefixIcon: const Icon(Icons.label_outline),
               ),
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? text.requiredName
-                  : null,
+              validator: (value) {
+                if (value != null && value.trim().isNotEmpty) return null;
+                if (widget.item?.name.trim().isEmpty ?? false) return null;
+                return text.requiredName;
+              },
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<LifeCategory>(
